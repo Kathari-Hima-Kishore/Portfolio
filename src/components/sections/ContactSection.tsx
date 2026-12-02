@@ -126,7 +126,7 @@ export const ContactSection = memo(function ContactSection({ isMobile = false }:
                         variants={sectionVariants}
                     >
                         <motion.div 
-                            className={`brutal-card p-6 md:p-8 transition-all duration-300 ${useMobileLayout ? 'rounded-2xl overflow-hidden' : ''}`}
+                            className="brutal-card p-6 md:p-8 transition-all duration-300 rounded-2xl overflow-hidden"
                         >
                             {/* Animated Grid Background */}
                             <motion.div 
