@@ -11,6 +11,9 @@ gsap.registerPlugin(ScrollTrigger)
 
 // Local scene file (no Spline branding overlay).
 const SCENE = '/mething_copy.spline'
+// Pre-gzipped copy written by scripts/compress-scene.js — ~1.95 MB instead of
+// 4.8 MB on the wire. The app inflates it before handing it to the runtime.
+const SCENE_GZ = '/mething_copy.spline.gz'
 
 /**
  * The runtime creates its own AudioContexts (via Howler), so collect them as
@@ -107,7 +110,8 @@ export const SplineBackground = memo(function SplineBackground({ activePhase, on
 
   // Download the scene once, reporting real progress to the boot screen. The
   // runtime picks the bytes up from the finished blob, so nothing is fetched
-  // twice — and the page is only revealed once parsing has actually finished.
+  // twice. The boot screen is only released by the first-frame wait below —
+  // parsing alone is not the end of the work.
   useEffect(() => {
     if (isMobile || isTablet || (!hasGPUAcceleration && !noticeDismissed)) return
 
@@ -122,41 +126,74 @@ export const SplineBackground = memo(function SplineBackground({ activePhase, on
       callbacksRef.current.onSettled?.()
     }
 
-    const run = async () => {
-      try {
-        const res = await fetch(SCENE, { signal: controller.signal })
-        if (!res.ok || !res.body) throw new Error(`scene fetch failed: ${res.status}`)
+    // Fetch one scene URL, reporting real transfer progress, and return the
+    // inflated bytes as a Blob the runtime can load directly.
+    const loadScene = async (url: string, gzipped: boolean): Promise<void> => {
+      const res = await fetch(url, { signal: controller.signal })
+      if (!res.ok || !res.body) throw new Error(`scene fetch failed: ${res.status}`)
 
-        const total = Number(res.headers.get('content-length') || 0)
-        const reader = res.body.getReader()
-        const chunks: Uint8Array[] = []
-        let received = 0
-        let reported = 0
+      const total = Number(res.headers.get('content-length') || 0)
+      const reader = res.body.getReader()
+      const chunks: Uint8Array[] = []
+      let received = 0
+      let reported = 0
 
-        while (true) {
-          const { done, value } = await reader.read()
-          if (done) break
-          if (value) {
-            chunks.push(value)
-            received += value.length
-          }
-          if (total) {
-            const p = Math.min(1, received / total)
-            if (p - reported >= 0.01) {
-              reported = p
-              callbacksRef.current.onProgress?.(p)
-            }
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        if (value) {
+          chunks.push(value)
+          received += value.length
+        }
+        if (total) {
+          const p = Math.min(1, received / total)
+          if (p - reported >= 0.01) {
+            reported = p
+            callbacksRef.current.onProgress?.(p)
           }
         }
+      }
+      if (cancelled) throw new Error('cancelled')
 
+      let blob: Blob
+      if (gzipped) {
+        if (typeof DecompressionStream === 'undefined') {
+          throw new Error('DecompressionStream unavailable')
+        }
+        const stream = new Blob(chunks as BlobPart[])
+          .stream()
+          .pipeThrough(new DecompressionStream('gzip'))
+        const buf = await new Response(stream).arrayBuffer()
+        if (cancelled) throw new Error('cancelled')
+        blob = new Blob([buf], { type: 'application/octet-stream' })
+      } else {
+        blob = new Blob(chunks as BlobPart[], { type: 'application/octet-stream' })
+      }
+
+      objectUrl = URL.createObjectURL(blob)
+      setSceneUrl(objectUrl)
+      callbacksRef.current.onProgress?.(1)
+    }
+
+    const run = async () => {
+      // The pre-gzipped copy is ~40% of the bytes, which matters most on a
+      // cold visit to the domain (locally the file is on disk anyway). If
+      // anything about it is unavailable — missing file, no DecompressionStream,
+      // network error — fall back to the raw scene so the 3D layer can never
+      // be lost to the optimisation.
+      try {
+        await loadScene(SCENE_GZ, true)
+        return
+      } catch (err) {
         if (cancelled) return
-        objectUrl = URL.createObjectURL(new Blob(chunks as BlobPart[], { type: 'application/octet-stream' }))
-        setSceneUrl(objectUrl)
-        callbacksRef.current.onProgress?.(1)
+        if (err instanceof Error && err.message === 'cancelled') return
+      }
+      try {
+        await loadScene(SCENE, false)
       } catch {
         if (cancelled) return
-        // No stream/total, or a network error: let the runtime try on its own
-        // and never hold the page hostage.
+        // Give the runtime the URL and let it try on its own; never hold the
+        // page hostage to a download.
         setSceneUrl(SCENE)
         settle()
       }
@@ -236,9 +273,33 @@ export const SplineBackground = memo(function SplineBackground({ activePhase, on
         await instance.load(sceneUrl)
         if (disposed) return
         instance.play()
+        raf = requestAnimationFrame(loop)
+
+        // Hold the boot screen until the scene has actually produced a frame.
+        // load() resolves once parsing finishes, but shader compilation and
+        // texture upload happen on the *first render* and can block the main
+        // thread for seconds on a cold cache. Locally Chrome's GPU program
+        // cache is already warm, so that cost is invisible; on a first visit
+        // to the domain it lands right after the veil lifts — which is why the
+        // deployed site felt frozen at the 3D section while localhost did not.
+        await new Promise<void>((resolve) => {
+          let done = false
+          let guard: number | undefined
+          const finish = () => {
+            if (done) return
+            done = true
+            if (guard !== undefined) window.clearTimeout(guard)
+            instance.removeEventListener('rendered', finish)
+            resolve()
+          }
+          guard = window.setTimeout(finish, 5000)
+          instance.addEventListener('rendered', finish)
+          instance.requestRender()
+        })
+
+        if (disposed) return
         setReady(true)
         callbacksRef.current.onSettled?.()
-        raf = requestAnimationFrame(loop)
       } catch {
         if (disposed) return
         setFailed(true)

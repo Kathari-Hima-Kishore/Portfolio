@@ -6,7 +6,7 @@ import { SceneLoader } from '@/components/ui/SceneLoader'
 import { PerfHud } from '@/components/ui/PerfHud'
 import { PhaseIndicator } from '@/components/ui/PhaseIndicator'
 import { ProgressBar } from '@/components/ui/ProgressBar'
-import { useState, useEffect, useCallback, memo, startTransition } from 'react'
+import { useState, useEffect, useRef, useCallback, memo, startTransition } from 'react'
 import { useDeviceType } from '@/lib/device'
 
 import dynamic from 'next/dynamic'
@@ -80,7 +80,19 @@ export default function Home() {
   const { isReady, isMobile, isTablet, hasGPUAcceleration, orientation, viewportWidth, viewportHeight } = useDeviceType()
 
   const handleSceneSettled = useCallback(() => setSceneSettled(true), [])
-  const handleSceneProgress = useCallback((progress: number) => setSceneProgress(progress), [])
+
+  // Progress bookkeeping for the watchdog below: `performance.now()` stamps
+  // so "nothing has happened for a while" can be measured precisely.
+  const lastProgressAt = useRef(0)
+  const parseStartedAt = useRef(0)
+  const loaderShownAt = useRef(0)
+  const handleSceneProgress = useCallback((progress: number) => {
+    setSceneProgress(progress)
+    lastProgressAt.current = performance.now()
+    if (progress >= 1 && parseStartedAt.current === 0) {
+      parseStartedAt.current = performance.now()
+    }
+  }, [])
 
   // Initial load timer - shorter for mobile/tablet
   useEffect(() => {
@@ -147,9 +159,10 @@ export default function Home() {
   }, [])
   const showSpline = !isMobileLayout && !noScene
 
-  // Desktop-only boot screen: up from the first paint until the scene is parsed
-  // and ready to draw. Software-rendered PCs never mount the scene (they get
-  // the GPU notice instead), so they are excluded here.
+  // Desktop-only boot screen: up from the first paint until the scene has
+  // downloaded, parsed *and drawn its first frame* (see the first-frame wait
+  // in SplineBackground). Software-rendered PCs never mount the scene (they
+  // get the GPU notice instead), so they are excluded here.
   // `isLoading` doubles as the minimum on-screen time (1s on desktop): a
   // cached load finishes in milliseconds, and the veil must not flash.
   const showSceneLoader =
@@ -158,12 +171,26 @@ export default function Home() {
     hasGPUAcceleration &&
     (isLoading || !sceneSettled)
 
-  // Never trap the page behind the veil: if the download stalls or the runtime
-  // never reports back, the site is handed over anyway.
+  // Never trap the page behind the veil — but never reveal it mid-load either.
+  // The old fixed 20s timer lifted the veil while the scene was still
+  // downloading or parsing, so a slow first visit could be scrolled straight
+  // into a blocked main thread. This watchdog only fires when nothing is
+  // progressing: no bytes for 20s, nothing at all after 45s, or parsing still
+  // running past 90s.
   useEffect(() => {
     if (!showSceneLoader) return
-    const timer = setTimeout(() => setSceneSettled(true), 20000)
-    return () => clearTimeout(timer)
+    loaderShownAt.current = performance.now()
+    const id = window.setInterval(() => {
+      const now = performance.now()
+      const parsing = parseStartedAt.current > 0
+      const stalled =
+        !parsing && lastProgressAt.current > 0 && now - lastProgressAt.current > 20000
+      const neverStarted =
+        lastProgressAt.current === 0 && now - loaderShownAt.current > 45000
+      const parsingTooLong = parsing && now - parseStartedAt.current > 90000
+      if (stalled || neverStarted || parsingTooLong) setSceneSettled(true)
+    }, 2000)
+    return () => window.clearInterval(id)
   }, [showSceneLoader])
 
   // Hold scrolling while the veil is up, so the user does not drift away from

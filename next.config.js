@@ -43,6 +43,28 @@ const nextConfig = {
           },
         ],
       },
+      {
+        // Pre-gzipped copy written by scripts/compress-scene.js (see
+        // predev/prebuild). Vercel does not compress octet-stream responses,
+        // so this is what actually shortens the first visit on the domain:
+        // ~1.95 MB instead of 4.8 MB. The app inflates it in the browser and
+        // falls back to the raw file above if this is ever missing.
+        source: '/mething_copy.spline.gz',
+        headers: [
+          {
+            key: 'Content-Type',
+            value: 'application/octet-stream',
+          },
+          {
+            key: 'X-Content-Type-Options',
+            value: 'nosniff',
+          },
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=86400, stale-while-revalidate=604800',
+          },
+        ],
+      },
     ];
   },
 

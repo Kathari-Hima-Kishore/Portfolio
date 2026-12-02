@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "predev": "node scripts/compress-scene.js",
+    "prebuild": "node scripts/compress-scene.js"
   },
   "dependencies": {
     "@splinetool/react-spline": "^4.2.0",
