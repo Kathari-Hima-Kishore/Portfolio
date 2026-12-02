@@ -60,8 +60,9 @@ export function SceneLoader({ visible, progress = 0 }: SceneLoaderProps) {
         visible ? 'opacity-100' : 'pointer-events-none opacity-0'
       }`}
     >
-      {/* The live page stays readable, just defocused. */}
-      <div className="absolute inset-0 bg-black/55 backdrop-blur-lg" />
+      {/* The live page stays readable, just defocused. Kept to a small radius
+          (and a still backdrop) so the veil stays cheap on a cold download. */}
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-[6px]" />
 
       {/* Technical framing, matching the site's thin-bordered panels. */}
       <div className="pointer-events-none absolute inset-6 border border-white/[0.06]" />

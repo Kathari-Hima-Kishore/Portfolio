@@ -3,6 +3,7 @@
 import SmoothScroll from '@/components/SmoothScroll'
 import { Loader } from '@/components/ui/Loader'
 import { SceneLoader } from '@/components/ui/SceneLoader'
+import { PerfHud } from '@/components/ui/PerfHud'
 import { PhaseIndicator } from '@/components/ui/PhaseIndicator'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { useState, useEffect, useCallback, memo, startTransition } from 'react'
@@ -190,7 +191,8 @@ export default function Home() {
         <PhaseIndicator phases={PHASES as any} activePhase={activePhase} />
       )}
 
-      <StarryBackground />
+      <StarryBackground paused={showSceneLoader} active={!isMobileLayout && activePhase === 2} />
+      <PerfHud sceneActive={!isMobileLayout && activePhase === 2} />
 
       {/* Scrolling is left completely native to Lenis everywhere: no wheel
           capture, no section-boundary stops and no swipe snapping. */}

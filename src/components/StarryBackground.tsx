@@ -3,8 +3,33 @@
 import { useEffect, useRef, memo } from 'react'
 import { getPerformanceTier, STAR_DENSITY, TARGET_FPS } from '@/lib/performance'
 
-export const StarryBackground = memo(function StarryBackground() {
+interface StarryBackgroundProps {
+    /**
+     * Skip drawing entirely. Used while the 3D boot screen is up: its
+     * full-screen backdrop blur has to re-sample everything behind it, and a
+     * star field repainting under that veil is the most expensive thing on the
+     * page while it waits for a cold scene download.
+     */
+    paused?: boolean
+    /**
+     * The 3D scene is covering the screen. Stars are mostly hidden behind it
+     * then, so they run at half rate — one less full-screen repaint competing
+     * with the scene's own frames.
+     */
+    active?: boolean
+}
+
+export const StarryBackground = memo(function StarryBackground({ paused = false, active = false }: StarryBackgroundProps) {
     const canvasRef = useRef<HTMLCanvasElement>(null)
+    // Read inside the animation loop, so toggling never restarts the canvas.
+    const pausedRef = useRef(paused)
+    useEffect(() => {
+        pausedRef.current = paused
+    }, [paused])
+    const activeRef = useRef(active)
+    useEffect(() => {
+        activeRef.current = active
+    }, [active])
 
     useEffect(() => {
         const canvas = canvasRef.current
@@ -16,7 +41,6 @@ export const StarryBackground = memo(function StarryBackground() {
         const tier = getPerformanceTier()
         const density = STAR_DENSITY[tier]
         const targetFPS = TARGET_FPS[tier]
-        const frameDuration = 1000 / targetFPS // ms per frame
 
         let animationFrameId: number
         let lastFrameTime = 0
@@ -95,8 +119,17 @@ export const StarryBackground = memo(function StarryBackground() {
 
             // Skip drawing while an overlay (lightbox) is open — the fixed
             // semi-transparent backdrop re-samples this canvas every frame,
-            // which causes compositor flicker at the screen edge.
-            if (document.body.classList.contains('lightbox-open')) return
+            // which causes compositor flicker at the screen edge. Same for the
+            // 3D boot screen, which blurs the whole page behind it.
+            if (pausedRef.current || document.body.classList.contains('lightbox-open')) {
+                lastFrameTime = timestamp
+                return
+            }
+
+            // While the 3D scene owns the screen the stars are mostly hidden
+            // behind it, so they drop to half rate — one less full-screen
+            // repaint competing with the scene's own frames.
+            const frameDuration = 1000 / (activeRef.current ? Math.min(targetFPS, 30) : targetFPS)
 
             const elapsed = timestamp - lastFrameTime
             if (elapsed < frameDuration) return   // throttle
