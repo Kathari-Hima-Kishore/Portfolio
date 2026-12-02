@@ -11,6 +11,7 @@ out/
 
 # debug
 npm-debug.log*
+srv.log
 
 # env
 .env*.local
