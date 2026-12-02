@@ -36,13 +36,6 @@ function SmoothScroll({ children, isInsideModal = false }: LenisProps) {
         };
     }, [lenis]);
 
-    useEffect(() => {
-        document.addEventListener("DOMContentLoaded", () => {
-            lenis?.stop();
-            lenis?.start();
-        });
-    }, [lenis]);
-
     return (
         <ReactLenis
             root

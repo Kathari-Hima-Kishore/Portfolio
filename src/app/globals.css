@@ -466,6 +466,71 @@ body.lightbox-open .az-animate .cert-logo path.mark{
   }
 }
 
+/* ── 3D boot screen (desktop) ─────────────────────────────────────────────
+   A wireframe cube echoing the Spline scene, lit by a soft accent glow and
+   finished with a hairline sweep. Kept to transform/opacity only so the veil
+   never competes with the scene that is parsing behind it. */
+.scene-loader-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  perspective: 320px;
+}
+.scene-loader-stage::after {
+  content: '';
+  position: absolute;
+  inset: -44px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(108, 92, 231, 0.22), transparent 65%);
+  pointer-events: none;
+}
+.scene-loader-cube {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  transform-style: preserve-3d;
+  animation: sceneLoaderCube 7s linear infinite;
+}
+.scene-loader-cube .face {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(162, 155, 254, 0.7);
+  box-shadow: inset 0 0 14px rgba(108, 92, 231, 0.18);
+}
+.scene-loader-cube .front { transform: translateZ(26px); }
+.scene-loader-cube .back { transform: rotateY(180deg) translateZ(26px); }
+.scene-loader-cube .right { transform: rotateY(90deg) translateZ(26px); }
+.scene-loader-cube .left { transform: rotateY(-90deg) translateZ(26px); }
+.scene-loader-cube .top { transform: rotateX(90deg) translateZ(26px); }
+.scene-loader-cube .bottom { transform: rotateX(-90deg) translateZ(26px); }
+
+.scene-loader-track {
+  width: 190px;
+  height: 2px;
+  overflow: hidden;
+  background: rgba(240, 240, 242, 0.12);
+}
+.scene-loader-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-light));
+  box-shadow: 0 0 10px rgba(162, 155, 254, 0.55);
+  transition: width 0.25s ease-out;
+  animation: sceneLoaderGlow 1.6s ease-in-out infinite;
+}
+
+@keyframes sceneLoaderCube {
+  from { transform: rotateX(-20deg) rotateY(0deg); }
+  to { transform: rotateX(-20deg) rotateY(360deg); }
+}
+@keyframes sceneLoaderGlow {
+  0%, 100% { opacity: 0.75; }
+  50% { opacity: 1; }
+}
+
 /* Very small screens */
 @media (max-width: 480px) {
   html {

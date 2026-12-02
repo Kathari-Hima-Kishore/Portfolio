@@ -61,34 +61,105 @@ const audioContexts = (): AudioContext[] => {
 
 interface SplineBackgroundProps {
   activePhase: number
+  /** Real load progress of the scene file, 0..1. */
+  onProgress?: (progress: number) => void
+  /** Fired once the scene is parsed and ready (or failed) — lifts the boot screen. */
+  onSettled?: () => void
 }
 
-export const SplineBackground = memo(function SplineBackground({ activePhase }: SplineBackgroundProps) {
+export const SplineBackground = memo(function SplineBackground({ activePhase, onProgress, onSettled }: SplineBackgroundProps) {
   const { isMobile, isTablet, hasGPUAcceleration } = useDeviceType()
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
+  // Blob URL of the downloaded scene. The runtime has no progress API, so we
+  // stream the file ourselves once and hand it the finished blob: the boot
+  // screen gets a real percentage and the runtime never fetches it twice.
+  const [sceneUrl, setSceneUrl] = useState<string | null>(null)
   // PC without hardware acceleration shows the disclaimer first; the scene
   // mounts only after the user continues. DeviceHandler broadcasts that moment
   // (and sessionStorage lets a fresh mount agree).
   const [noticeDismissed, setNoticeDismissed] = useState(false)
   const [soundOn, setSoundOn] = useState(false)
-  // The scene renders at CSS-pixel resolution by default (not DPR-scaled) and
-  // drops to a lower internal resolution if the frame rate stays poor, so a
-  // slow GPU degrades the 3D layer instead of the whole page.
-  const [quality, setQuality] = useState(1)
-  const [dpr, setDpr] = useState(1)
   const containerRef = useRef<HTMLDivElement>(null)
   const wrapperRef = useRef<HTMLDivElement>(null)
   const appRef = useRef<Application | null>(null)
   const triggersRef = useRef<ScrollTrigger[]>([])
 
+  // Latest callbacks, so the download effect never needs them as dependencies.
+  const callbacksRef = useRef({ onProgress, onSettled })
+  useEffect(() => {
+    callbacksRef.current = { onProgress, onSettled }
+  }, [onProgress, onSettled])
+
   // Only the section where the scene sits centred and fully faded-in is
   // interactive / shows the sound toggle.
   const sceneActive = activePhase === 2
 
-  // Internal render scale: 1 = one shaded pixel per CSS pixel (DPR is ignored
-  // on purpose), dropping to 0.7 if the frame-rate guard kicks in.
-  const renderScale = Math.min(1, quality / (dpr || 1))
+  // Download the scene once, reporting real progress to the boot screen. The
+  // runtime picks the bytes up from the finished blob, so nothing is fetched
+  // twice — and the page is only revealed once parsing has actually finished.
+  useEffect(() => {
+    if (isMobile || isTablet || (!hasGPUAcceleration && !noticeDismissed)) return
+
+    const controller = new AbortController()
+    let objectUrl: string | null = null
+    let settled = false
+    let cancelled = false
+
+    const settle = () => {
+      if (settled) return
+      settled = true
+      callbacksRef.current.onSettled?.()
+    }
+
+    const run = async () => {
+      try {
+        const res = await fetch(SCENE, { signal: controller.signal })
+        if (!res.ok || !res.body) throw new Error(`scene fetch failed: ${res.status}`)
+
+        const total = Number(res.headers.get('content-length') || 0)
+        const reader = res.body.getReader()
+        const chunks: Uint8Array[] = []
+        let received = 0
+        let reported = 0
+
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+          if (value) {
+            chunks.push(value)
+            received += value.length
+          }
+          if (total) {
+            const p = Math.min(1, received / total)
+            if (p - reported >= 0.01) {
+              reported = p
+              callbacksRef.current.onProgress?.(p)
+            }
+          }
+        }
+
+        if (cancelled) return
+        objectUrl = URL.createObjectURL(new Blob(chunks as BlobPart[], { type: 'application/octet-stream' }))
+        setSceneUrl(objectUrl)
+        callbacksRef.current.onProgress?.(1)
+      } catch {
+        if (cancelled) return
+        // No stream/total, or a network error: let the runtime try on its own
+        // and never hold the page hostage.
+        setSceneUrl(SCENE)
+        settle()
+      }
+    }
+
+    run()
+
+    return () => {
+      cancelled = true
+      controller.abort()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [isMobile, isTablet, hasGPUAcceleration, noticeDismissed])
 
   // The scene stays mounted for the whole session: unmounting it past section 4
   // made scrolling back up re-parse the 4.6 MB file and rebuild the WebGL
@@ -123,54 +194,6 @@ export const SplineBackground = memo(function SplineBackground({ activePhase }: 
     window.addEventListener('gpu-notice-dismissed', read)
     return () => window.removeEventListener('gpu-notice-dismissed', read)
   }, [])
-
-  // Device pixel ratio can change (zoom, moving windows between monitors).
-  useEffect(() => {
-    const update = () => setDpr(window.devicePixelRatio || 1)
-    update()
-    window.addEventListener('resize', update)
-    return () => window.removeEventListener('resize', update)
-  }, [])
-
-  // Frame-rate guard. The scene is a background, so when the machine cannot
-  // hold a smooth frame rate the right trade is resolution, not jank: after
-  // two consecutive slow seconds the internal render scale steps down once.
-  // Uses the existing GSAP ticker, so it adds no animation loop of its own.
-  // The first few seconds are ignored: scene parsing and the entrance
-  // animation are always heavy and must not be mistaken for a slow GPU.
-  useEffect(() => {
-    if (!ready || activePhase > 2) return
-
-    let frames = 0
-    let elapsed = 0
-    let slowWindows = 0
-
-    const tick = (_time: number, delta: number) => {
-      frames++
-      elapsed += delta
-      if (elapsed < 1000) return
-
-      const fps = (frames * 1000) / elapsed
-      frames = 0
-      elapsed = 0
-
-      if (fps < 45) {
-        slowWindows++
-        if (slowWindows >= 2) {
-          slowWindows = 0
-          setQuality((q) => (q > 0.7 ? 0.7 : q))
-        }
-      } else {
-        slowWindows = 0
-      }
-    }
-
-    const warmUp = setTimeout(() => gsap.ticker.add(tick), 3000)
-    return () => {
-      clearTimeout(warmUp)
-      gsap.ticker.remove(tick)
-    }
-  }, [ready, activePhase])
 
   // Sound starts muted, and each new AudioContext is suspended as it is created
   // (no polling loop). The toggle flips the flag and resumes/suspends the list.
@@ -263,20 +286,9 @@ export const SplineBackground = memo(function SplineBackground({ activePhase }: 
             willChange: 'transform, opacity',
           }}
         >
-          {/* Render-resolution cap: the runtime sizes its backing store from
-              this box, so a smaller box means fewer shaded pixels per frame.
-              The compositor scales it back up to full screen — visually
-              identical at 1:1 CSS pixels, far cheaper on the GPU. */}
-          <div
-            style={{
-              width: `${renderScale * 100}%`,
-              height: `${renderScale * 100}%`,
-              transform: renderScale < 1 ? `scale(${1 / renderScale})` : undefined,
-              transformOrigin: 'center center',
-            }}
-          >
+          {sceneUrl && (
             <Spline
-              scene={SCENE}
+              scene={sceneUrl}
               onLoad={(app) => {
                 appRef.current = app
                 // The runtime's event manager calls preventDefault() on every
@@ -292,13 +304,17 @@ export const SplineBackground = memo(function SplineBackground({ activePhase }: 
                   manager.preventTouchScroll = false
                 }
                 setReady(true)
+                onSettled?.()
                 // Loaded while scrolled past the scene: don't burn frames there.
                 if (activePhase > 2) app.stop()
               }}
-              onError={() => setFailed(true)}
+              onError={() => {
+                setFailed(true)
+                onSettled?.()
+              }}
               style={{ width: '100%', height: '100%' }}
             />
-          </div>
+          )}
         </div>
       </div>
 

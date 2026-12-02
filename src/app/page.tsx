@@ -2,9 +2,10 @@
 
 import SmoothScroll from '@/components/SmoothScroll'
 import { Loader } from '@/components/ui/Loader'
+import { SceneLoader } from '@/components/ui/SceneLoader'
 import { PhaseIndicator } from '@/components/ui/PhaseIndicator'
 import { ProgressBar } from '@/components/ui/ProgressBar'
-import { useState, useEffect, memo, startTransition } from 'react'
+import { useState, useEffect, useCallback, memo, startTransition } from 'react'
 import { useDeviceType } from '@/lib/device'
 
 import dynamic from 'next/dynamic'
@@ -71,7 +72,14 @@ const PortfolioSections = memo(function PortfolioSections({
 export default function Home() {
   const [isLoading, setIsLoading] = useState(true)
   const [activePhase, setActivePhase] = useState(1)
-  const { isReady, isMobile, isTablet, orientation, viewportWidth, viewportHeight } = useDeviceType()
+  // True once the 3D layer has either rendered its first frame or given up.
+  const [sceneSettled, setSceneSettled] = useState(false)
+  // Real download progress of the scene file (0..1), shown on the boot screen.
+  const [sceneProgress, setSceneProgress] = useState(0)
+  const { isReady, isMobile, isTablet, hasGPUAcceleration, orientation, viewportWidth, viewportHeight } = useDeviceType()
+
+  const handleSceneSettled = useCallback(() => setSceneSettled(true), [])
+  const handleSceneProgress = useCallback((progress: number) => setSceneProgress(progress), [])
 
   // Initial load timer - shorter for mobile/tablet
   useEffect(() => {
@@ -131,10 +139,48 @@ export default function Home() {
   // The 3D scene stays mounted for the whole desktop session after it fades in.
   const showSpline = !isMobileLayout
 
+  // Desktop-only boot screen: up from the first paint until the scene is parsed
+  // and ready to draw. Software-rendered PCs never mount the scene (they get
+  // the GPU notice instead), so they are excluded here.
+  // `isLoading` doubles as the minimum on-screen time (1s on desktop): a
+  // cached load finishes in milliseconds, and the veil must not flash.
+  const showSceneLoader =
+    isReady &&
+    showSpline &&
+    hasGPUAcceleration &&
+    (isLoading || !sceneSettled)
+
+  // Never trap the page behind the veil: if the download stalls or the runtime
+  // never reports back, the site is handed over anyway.
+  useEffect(() => {
+    if (!showSceneLoader) return
+    const timer = setTimeout(() => setSceneSettled(true), 20000)
+    return () => clearTimeout(timer)
+  }, [showSceneLoader])
+
+  // Hold scrolling while the veil is up, so the user does not drift away from
+  // the scene they are waiting for.
+  useEffect(() => {
+    if (!showSceneLoader) return
+    const root = document.documentElement
+    const previous = root.style.overflow
+    root.style.overflow = 'hidden'
+    return () => {
+      root.style.overflow = previous
+    }
+  }, [showSceneLoader])
+
   return (
     <SmoothScroll>
       {isLoading && isMobileLayout && <Loader isMobile={true} />}
-      {showSpline && <SplineBackground activePhase={activePhase} />}
+      <SceneLoader visible={showSceneLoader} progress={sceneProgress} />
+      {showSpline && (
+        <SplineBackground
+          activePhase={activePhase}
+          onProgress={handleSceneProgress}
+          onSettled={handleSceneSettled}
+        />
+      )}
 
       {/* Mobile layout: a purple top bar shows how far through the deck the
           user is. Desktop keeps the clickable phase dots on the right. */}
