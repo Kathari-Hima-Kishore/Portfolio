@@ -6,19 +6,25 @@ import { CertLightbox } from '@/components/ui/CertLightbox'
 
 interface CertificationSectionProps {
   isMobile?: boolean
+  isTabletLandscape?: boolean
+  isTabletPortrait?: boolean
 }
 
-export const CertificationSection = memo(function CertificationSection({ isMobile = false }: CertificationSectionProps) {
+export const CertificationSection = memo(function CertificationSection({ isMobile = false, isTabletLandscape = false, isTabletPortrait = false }: CertificationSectionProps) {
+    // Tablets (either orientation) get the roomy side-by-side card — logo left,
+    // text right. Phones keep the compact, centred treatment.
+    const isPhone = isMobile && !isTabletLandscape && !isTabletPortrait
+
     const sectionVariants = {
-        hidden: { opacity: 0, y: isMobile ? 30 : 50 },
-        visible: { opacity: 1, y: 0, transition: { duration: isMobile ? 0.5 : 0.8, ease: "easeOut" as const } }
+        hidden: { opacity: 0, y: isPhone ? 30 : 50 },
+        visible: { opacity: 1, y: 0, transition: { duration: isPhone ? 0.5 : 0.8, ease: "easeOut" as const } }
     }
 
     const logoRef = useRef<HTMLDivElement>(null)
     const animated = useInView(logoRef, { amount: 0.4 })
 
     return (
-        <section id="phase-3" className={`min-h-screen flex items-center justify-center ${isMobile ? 'p-3' : 'p-8'}`}>
+        <section id="phase-3" className={`min-h-screen flex items-center justify-center ${isPhone ? 'p-3' : 'p-8'}`}>
             <motion.div
                 initial="hidden"
                 whileInView="visible"
@@ -26,19 +32,19 @@ export const CertificationSection = memo(function CertificationSection({ isMobil
                 variants={sectionVariants}
                 className="max-w-6xl w-full pointer-events-auto"
             >
-                <h2 className={`font-black text-text leading-tight mb-8 ${isMobile ? 'text-3xl' : 'text-5xl'}`}>
+                <h2 className={`font-black text-text leading-tight mb-8 ${isPhone ? 'text-3xl' : 'text-5xl'}`}>
                     Certification
                 </h2>
                 
-                <div className={`brutal-card rounded-2xl p-6 md:p-10 flex ${isMobile ? 'flex-col gap-8 items-center text-center' : 'md:flex-row gap-10 md:gap-14 items-center'}`}>
+                <div className={`brutal-card rounded-2xl p-6 md:p-10 flex ${isPhone ? 'flex-col gap-8 items-center text-center' : isTabletPortrait ? 'flex-col gap-8 items-center' : `flex-row items-center ${isTabletLandscape ? 'gap-14' : 'gap-8'}`}`}>
                     {/* Left · Azure logo tile — borderless, larger */}
                     <div
                         ref={logoRef}
-                        className={`shrink-0 rounded-2xl flex items-center justify-center overflow-hidden relative ${animated ? 'az-animate' : ''} ${isMobile ? 'w-[40vw] h-[40vw] max-w-52 max-h-52 sm:max-w-56 sm:max-h-56' : 'w-56 h-56 md:w-64 md:h-64'}`}
+                        className={`shrink-0 rounded-2xl flex items-center justify-center overflow-hidden relative ${animated ? 'az-animate' : ''} ${isTabletLandscape ? 'w-80 h-80' : isPhone ? 'w-[40vw] h-[40vw] max-w-52 max-h-52 sm:max-w-56 sm:max-h-56' : isTabletPortrait ? 'w-72 h-72' : 'w-56 h-56 md:w-64 md:h-64'}`}
                         style={{ background: 'radial-gradient(circle at 50% 35%, rgba(0,120,212,0.18), transparent 65%)' }}
                     >
                         <div className="cert-logo relative z-10 flex items-center justify-center">
-                            <svg viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg" className={`${isMobile ? 'w-[32vw] h-[32vw] max-w-44 max-h-44 sm:max-w-48 sm:max-h-48' : 'w-48 h-48 md:w-56 md:h-56'}`}>
+                            <svg viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg" className={`${isTabletLandscape ? 'w-72 h-72' : isPhone ? 'w-[32vw] h-[32vw] max-w-44 max-h-44 sm:max-w-48 sm:max-h-48' : isTabletPortrait ? 'w-64 h-64' : 'w-48 h-48 md:w-56 md:h-56'}`}>
                                 <defs>
                                     <linearGradient id="e399c19f-b68f-429d-b176-18c2117ff73c" x1="-1032.172" x2="-1059.213" y1="145.312" y2="65.426" gradientTransform="matrix(1 0 0 -1 1075 158)" gradientUnits="userSpaceOnUse">
                                         <stop offset="0" stopColor="#114a8b"/>
@@ -79,13 +85,13 @@ export const CertificationSection = memo(function CertificationSection({ isMobil
                     </div>
 
                     {/* Right · heading → bullets → certificate button */}
-                    <div className="flex-1 min-w-0 flex flex-col items-center md:items-start">
+                    <div className={`flex-1 min-w-0 flex flex-col ${isPhone ? 'items-center' : 'items-start'} ${isTabletPortrait ? 'w-full' : ''}`}>
                         <p className="text-accent uppercase text-xs font-semibold tracking-[0.3em] mb-3">Microsoft Certified</p>
-                        <h2 className={`font-black text-text leading-[1.08] mb-5 ${isMobile ? 'text-lg sm:text-2xl whitespace-nowrap' : 'text-3xl md:text-4xl'}`}>
+                        <h2 className={`font-black text-text leading-[1.08] mb-5 ${isPhone ? 'text-lg sm:text-2xl whitespace-nowrap' : 'text-3xl md:text-4xl'}`}>
                             Azure Fundamentals (AZ-900)
                         </h2>
 
-                        {!isMobile && (
+                        {!isPhone && (
                             <ul className="list-none flex flex-col gap-2.5 mb-8 items-start">
                                 <li className="flex gap-3 items-start text-text/75 text-sm md:text-base">
                                     <span className="mt-2 w-2 h-2 shrink-0 bg-accent" style={{ boxShadow: '0 0 10px rgba(108,92,231,0.35)' }}></span>
@@ -98,9 +104,9 @@ export const CertificationSection = memo(function CertificationSection({ isMobil
                             </ul>
                         )}
 
-                        <CertLightbox isMobile={isMobile} />
+                        <CertLightbox isMobile={isPhone} />
 
-                        <div className="w-full flex gap-12 md:gap-10 flex-wrap mt-8 pt-5 border-t border-white/10 justify-center md:justify-start">
+                        <div className={`w-full flex gap-12 md:gap-10 flex-wrap mt-8 pt-5 border-t border-white/10 ${isPhone ? 'justify-center' : 'justify-start'}`}>
                             <div className="flex flex-col gap-1">
                                 <span className="text-[10px] uppercase tracking-[0.2em] text-text-muted">Issuer</span>
                                 <span className="text-sm font-semibold text-text">Microsoft</span>

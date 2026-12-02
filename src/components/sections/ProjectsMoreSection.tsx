@@ -7,6 +7,7 @@ import { useDeviceType } from '@/lib/device'
 
 interface ProjectsMoreSectionProps {
   isMobile?: boolean
+  isTabletLandscape?: boolean
 }
 
 function IconLink({ 
@@ -39,18 +40,21 @@ function IconLink({
   )
 }
 
-export const ProjectsMoreSection = memo(function ProjectsMoreSection({ isMobile = false }: ProjectsMoreSectionProps) {
+export const ProjectsMoreSection = memo(function ProjectsMoreSection({ isMobile = false, isTabletLandscape = false }: ProjectsMoreSectionProps) {
     const { orientation } = useDeviceType()
     const isPortrait = orientation === 'portrait'
+    // Tablet landscape adopts the roomy PC tile treatment (brutal cards, hover
+    // pill icons, full copy); phone and portrait tablet keep the compact cards.
+    const isPhone = isMobile && !isTabletLandscape
     const [hoveredIcon, setHoveredIcon] = useState<string | null>(null)
     
     const sectionVariants = {
-        hidden: { opacity: 0, y: isMobile ? 30 : 50 },
-        visible: { opacity: 1, y: 0, transition: { duration: isMobile ? 0.5 : 0.8, ease: "easeOut" as const } }
+        hidden: { opacity: 0, y: isPhone ? 30 : 50 },
+        visible: { opacity: 1, y: 0, transition: { duration: isPhone ? 0.5 : 0.8, ease: "easeOut" as const } }
     }
 
     return (
-        <section id="phase-6" className={`min-h-screen flex items-center justify-center ${isMobile ? 'p-3' : 'p-8'}`}>
+        <section id="phase-6" className={`min-h-screen flex items-center justify-center ${isPhone ? 'p-3 pt-16 pb-24' : 'p-8'}`}>
             <motion.div
                 initial="hidden"
                 whileInView="visible"
@@ -58,68 +62,41 @@ export const ProjectsMoreSection = memo(function ProjectsMoreSection({ isMobile 
                 variants={sectionVariants}
                 className="max-w-6xl w-full pointer-events-auto"
             >
-                <h2 className={`font-black text-white mb-8 ${isMobile ? 'text-3xl' : 'text-5xl'}`}>More Projects</h2>
+                <h2 className={`font-black text-white mb-8 ${isPhone ? 'text-3xl' : 'text-5xl'}`}>More Projects</h2>
                 <div className={`grid gap-6 ${isPortrait ? 'grid-cols-1' : 'grid-cols-2'}`}>
 
                     {/* Tab Wrapper */}
-                    <div className={`group p-6 rounded-2xl ${isMobile ? 'bg-white/5 border border-white/10' : 'brutal-card'}`}>
+                    <div className={`group p-6 rounded-2xl ${isPhone ? 'bg-white/5 border-2 border-white shadow-[4px_4px_0px_#f0f0f2]' : 'brutal-card'}`}>
                         <div className="flex justify-between items-start mb-4">
-                            <div className={`p-3 bg-blue-500/20 rounded-lg text-blue-400 text-xl ${isMobile ? '' : 'brutal-border'}`}><FaFolderOpen /></div>
-                            {!isMobile ? (
-                                <div className="relative w-[140px] h-[40px] flex items-center justify-center">
-                                    {/* Static icons - visible by default */}
-                                    <div className="absolute flex gap-5 transition-all duration-500 ease-out opacity-100 group-hover:opacity-0">
-                                        <a href="https://github.com/Kathari-Hima-Kishore/Tab-Wrapper" target="_blank" rel="noopener noreferrer" className="text-white/40 hover:text-white transition-colors">
-                                            <FaCode size={18} />
-                                        </a>
-                                        <a href="https://chromewebstore.google.com/detail/tab-wrapper/lgcmacienpoehfkmmdlagdoobgkajnmn" target="_blank" rel="noopener noreferrer" className="text-white/40 hover:text-white transition-colors">
-                                            <FaChrome size={18} />
-                                        </a>
-                                        <a href="https://microsoftedge.microsoft.com/addons/detail/tab-wrapper/knmghfobfanphniiidkcoaklddipiajj" target="_blank" rel="noopener noreferrer" className="text-white/40 hover:text-white transition-colors">
-                                            <FaEdge size={18} />
-                                        </a>
-                                    </div>
-                                    {/* Capsule with enlarged icons - visible on hover */}
-                                    <div className="absolute flex items-center bg-white/5 rounded-full px-3 py-1.5 border border-white/10 transition-all duration-500 ease-out opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-hover:bg-white/10 group-hover:border-white/20">
-                                        <div 
-                                          className="relative"
-                                          onMouseEnter={() => setHoveredIcon('tab-github')}
-                                          onMouseLeave={() => setHoveredIcon(null)}
-                                        >
-                                          <a href="https://github.com/Kathari-Hima-Kishore/Tab-Wrapper" target="_blank" rel="noopener noreferrer" className="p-2 text-white/40 hover:text-white transition-colors rounded-full hover:bg-white/10 block">
-                                            <FaCode size={20} />
-                                          </a>
-                                          {hoveredIcon === 'tab-github' && (
-                                            <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-white/60 font-mono whitespace-nowrap">Source</span>
-                                          )}
+                            <div className={`p-3 bg-blue-500/20 rounded-lg text-blue-400 text-xl ${isPhone ? '' : 'brutal-border'}`}><FaFolderOpen /></div>
+                            {!isPhone ? (
+                                <div className="flex items-center gap-1 rounded-full px-1.5 py-1 transition-all duration-300 ease-out group-hover:bg-white/5 group-hover:border group-hover:border-white/10 group-hover:px-2 group-hover:py-1.5 border border-transparent">
+                                    {[
+                                        { href: "https://github.com/Kathari-Hima-Kishore/Tab-Wrapper", label: "Source", icon: FaCode, id: "tab-github" },
+                                        { href: "https://chromewebstore.google.com/detail/tab-wrapper/lgcmacienpoehfkmmdlagdoobgkajnmn", label: "Chrome", icon: FaChrome, id: "tab-chrome" },
+                                        { href: "https://microsoftedge.microsoft.com/addons/detail/tab-wrapper/knmghfobfanphniiidkcoaklddipiajj", label: "Edge", icon: FaEdge, id: "tab-edge" },
+                                    ].map((item, idx, arr) => (
+                                        <div key={item.id} className="flex items-center">
+                                            <div
+                                                className="relative"
+                                                onMouseEnter={() => setHoveredIcon(item.id)}
+                                                onMouseLeave={() => setHoveredIcon(null)}
+                                            >
+                                                <a
+                                                    href={item.href}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="flex items-center justify-center w-9 h-9 rounded-full text-white/40 hover:text-white hover:bg-white/10 transition-all duration-300 ease-out"
+                                                >
+                                                    <item.icon size={18} />
+                                                </a>
+                                                <span className={`absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-white/60 font-mono whitespace-nowrap transition-all duration-200 ${hoveredIcon === item.id ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-1 pointer-events-none'}`}>
+                                                    {item.label}
+                                                </span>
+                                            </div>
+                                            {idx < arr.length - 1 && <div className="w-px h-4 bg-white/0 group-hover:bg-white/10 transition-colors duration-300 mx-0.5" />}
                                         </div>
-                                        <div className="w-px h-5 bg-white/10 mx-1" />
-                                        <div 
-                                          className="relative"
-                                          onMouseEnter={() => setHoveredIcon('tab-chrome')}
-                                          onMouseLeave={() => setHoveredIcon(null)}
-                                        >
-                                          <a href="https://chromewebstore.google.com/detail/tab-wrapper/lgcmacienpoehfkmmdlagdoobgkajnmn" target="_blank" rel="noopener noreferrer" className="p-2 text-white/40 hover:text-white transition-colors rounded-full hover:bg-white/10 block">
-                                            <FaChrome size={20} />
-                                          </a>
-                                          {hoveredIcon === 'tab-chrome' && (
-                                            <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-white/60 font-mono whitespace-nowrap">Chrome</span>
-                                          )}
-                                        </div>
-                                        <div className="w-px h-5 bg-white/10 mx-1" />
-                                        <div 
-                                          className="relative"
-                                          onMouseEnter={() => setHoveredIcon('tab-edge')}
-                                          onMouseLeave={() => setHoveredIcon(null)}
-                                        >
-                                          <a href="https://microsoftedge.microsoft.com/addons/detail/tab-wrapper/knmghfobfanphniiidkcoaklddipiajj" target="_blank" rel="noopener noreferrer" className="p-2 text-white/40 hover:text-white transition-colors rounded-full hover:bg-white/10 block">
-                                            <FaEdge size={20} />
-                                          </a>
-                                          {hoveredIcon === 'tab-edge' && (
-                                            <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-white/60 font-mono whitespace-nowrap">Edge</span>
-                                          )}
-                                        </div>
-                                    </div>
+                                    ))}
                                 </div>
                             ) : (
                                 <div className="flex gap-5">
@@ -137,7 +114,7 @@ export const ProjectsMoreSection = memo(function ProjectsMoreSection({ isMobile 
                         </div>
                         <h3 className="text-xl font-bold text-white mb-2">Tab Wrapper</h3>
                         <p className="text-white/60 mb-4 text-sm leading-relaxed">
-                            {isMobile 
+                            {isPhone 
                                 ? "AI-powered browser extension that automatically organizes tabs into relevant groups based on content and purpose."
                                 : "An intelligent browser extension that uses AI to automatically organize your tabs into relevant, similar, or identical groups based on their content and purpose. Keep your workspace clutter-free and boost productivity."
                             }
@@ -146,53 +123,77 @@ export const ProjectsMoreSection = memo(function ProjectsMoreSection({ isMobile 
                             <span className="text-xs text-white/40 font-mono">JavaScript </span>
                             <span className="text-xs text-white/40 font-mono"> Gen AI </span>
                             <span className="text-xs text-white/40 font-mono"> Browser APIs </span>
-                            {!isMobile && <span className="text-xs text-white/40 font-mono"> Chrome Extension</span>}
+                            {!isPhone && <span className="text-xs text-white/40 font-mono"> Chrome Extension</span>}
                         </div>
                     </div>
 
-                    {/* Event Management System */}
-                    <div className={`group p-6 rounded-2xl ${isMobile ? 'bg-white/5 border border-white/10' : 'brutal-card'}`}>
+                    {/* CodeForge */}
+                    <div className={`group p-6 rounded-2xl ${isPhone ? 'bg-white/5 border-2 border-white shadow-[4px_4px_0px_#f0f0f2]' : 'brutal-card'}`}>
                         <div className="flex justify-between items-start mb-4">
-                            <div className={`p-3 bg-accent/20 rounded-lg text-accent text-xl ${isMobile ? '' : 'brutal-border-accent'}`}><FaCalendarAlt /></div>
-                            {!isMobile ? (
-                                <div className="relative w-[120px] h-[40px] flex items-center justify-center">
-                                    {/* Static icons - visible by default */}
-                                    <div className="absolute flex gap-5 transition-all duration-500 ease-out opacity-100 group-hover:opacity-0">
-                                        <a href="https://github.com/Kathari-Hima-kishore/event-management-system-with-firebase" target="_blank" rel="noopener noreferrer" className="text-white/40 hover:text-white transition-colors">
-                                            <FaCode size={18} />
-                                        </a>
-                                        <a href="https://event-management-system-with-fireba.vercel.app/" target="_blank" rel="noopener noreferrer" className="text-white/40 hover:text-white transition-colors">
-                                            <FaExternalLinkAlt size={18} />
-                                        </a>
-                                    </div>
-                                    {/* Capsule with enlarged icons - visible on hover */}
-                                    <div className="absolute flex items-center bg-white/5 rounded-full px-3 py-1.5 border border-white/10 transition-all duration-500 ease-out opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-hover:bg-white/10 group-hover:border-white/20">
-                                        <div 
-                                          className="relative"
-                                          onMouseEnter={() => setHoveredIcon('ems-github')}
-                                          onMouseLeave={() => setHoveredIcon(null)}
-                                        >
-                                          <a href="https://github.com/Kathari-Hima-kishore/event-management-system-with-firebase" target="_blank" rel="noopener noreferrer" className="p-2 text-white/40 hover:text-white transition-colors rounded-full hover:bg-white/10 block">
-                                            <FaCode size={20} />
-                                          </a>
-                                          {hoveredIcon === 'ems-github' && (
-                                            <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-white/60 font-mono whitespace-nowrap">Source</span>
-                                          )}
+                            <div className={`p-3 bg-yellow-500/20 rounded-lg text-yellow-400 text-xl ${isPhone ? '' : 'brutal-border'}`}><FaCode /></div>
+                            {!isPhone ? (
+                                <div className="flex items-center gap-1 rounded-full px-1.5 py-1 transition-all duration-300 ease-out group-hover:bg-white/5 group-hover:border group-hover:border-white/10 group-hover:px-2 group-hover:py-1.5 border border-transparent">
+                                    {[
+                                        { href: "https://github.com/Kathari-Hima-kishore/CodeForge", label: "Source", icon: FaCode, id: "cf-github" },
+                                    ].map((item, idx, arr) => (
+                                        <div key={item.id} className="flex items-center">
+                                            <div className="relative" onMouseEnter={() => setHoveredIcon(item.id)} onMouseLeave={() => setHoveredIcon(null)}>
+                                                <a href={item.href} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center w-9 h-9 rounded-full text-white/40 hover:text-white hover:bg-white/10 transition-all duration-300 ease-out">
+                                                    <item.icon size={18} />
+                                                </a>
+                                                <span className={`absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-white/60 font-mono whitespace-nowrap transition-all duration-200 ${hoveredIcon === item.id ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-1 pointer-events-none'}`}>
+                                                    {item.label}
+                                                </span>
+                                            </div>
+                                            {idx < arr.length - 1 && <div className="w-px h-4 bg-white/0 group-hover:bg-white/10 transition-colors duration-300 mx-0.5" />}
                                         </div>
-                                        <div className="w-px h-5 bg-white/10 mx-1" />
-                                        <div 
-                                          className="relative"
-                                          onMouseEnter={() => setHoveredIcon('ems-live')}
-                                          onMouseLeave={() => setHoveredIcon(null)}
-                                        >
-                                          <a href="https://event-management-system-with-fireba.vercel.app/" target="_blank" rel="noopener noreferrer" className="p-2 text-white/40 hover:text-white transition-colors rounded-full hover:bg-white/10 block">
-                                            <FaExternalLinkAlt size={20} />
-                                          </a>
-                                          {hoveredIcon === 'ems-live' && (
-                                            <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-white/60 font-mono whitespace-nowrap">Live</span>
-                                          )}
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="flex gap-5">
+                                    <a href="https://github.com/Kathari-Hima-kishore/CodeForge" target="_blank" rel="noopener noreferrer" className="text-white/40 hover:text-white transition-colors">
+                                        <FaCode size={18} />
+                                    </a>
+                                </div>
+                            )}
+                        </div>
+                        <h3 className="text-xl font-bold text-white mb-2">CodeForge</h3>
+                        <p className="text-white/60 mb-4 text-sm leading-relaxed">
+                            {isPhone
+                                ? "Browser-based collaborative IDE with real-time sync, multi-language execution, and Docker deploys."
+                                : "A browser-based collaborative IDE with real-time file sync, integrated chat, multi-language execution, and Docker deploys — zero setup from your browser."
+                            }
+                        </p>
+                        <div className="flex gap-2 flex-wrap">
+                            <span className="text-xs text-white/40 font-mono">Next.js</span>
+                            <span className="text-xs text-white/40 font-mono">TypeScript</span>
+                            <span className="text-xs text-white/40 font-mono">Socket.IO</span>
+                            {!isPhone && <span className="text-xs text-white/40 font-mono">Docker</span>}
+                        </div>
+                    </div>
+
+                    {/* Event Manager */}
+                    <div className={`group p-6 rounded-2xl ${isPhone ? 'bg-white/5 border-2 border-white shadow-[4px_4px_0px_#f0f0f2]' : 'brutal-card'}`}>
+                        <div className="flex justify-between items-start mb-4">
+                            <div className={`p-3 bg-accent/20 rounded-lg text-accent text-xl ${isPhone ? '' : 'brutal-border-accent'}`}><FaCalendarAlt /></div>
+                            {!isPhone ? (
+                                <div className="flex items-center gap-1 rounded-full px-1.5 py-1 transition-all duration-300 ease-out group-hover:bg-white/5 group-hover:border group-hover:border-white/10 group-hover:px-2 group-hover:py-1.5 border border-transparent">
+                                    {[
+                                        { href: "https://github.com/Kathari-Hima-kishore/event-management-system-with-firebase", label: "Source", icon: FaCode, id: "ems-github" },
+                                        { href: "https://event-management-system-with-fireba.vercel.app/", label: "Live", icon: FaExternalLinkAlt, id: "ems-live" },
+                                    ].map((item, idx, arr) => (
+                                        <div key={item.id} className="flex items-center">
+                                            <div className="relative" onMouseEnter={() => setHoveredIcon(item.id)} onMouseLeave={() => setHoveredIcon(null)}>
+                                                <a href={item.href} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center w-9 h-9 rounded-full text-white/40 hover:text-white hover:bg-white/10 transition-all duration-300 ease-out">
+                                                    <item.icon size={18} />
+                                                </a>
+                                                <span className={`absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-white/60 font-mono whitespace-nowrap transition-all duration-200 ${hoveredIcon === item.id ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-1 pointer-events-none'}`}>
+                                                    {item.label}
+                                                </span>
+                                            </div>
+                                            {idx < arr.length - 1 && <div className="w-px h-4 bg-white/0 group-hover:bg-white/10 transition-colors duration-300 mx-0.5" />}
                                         </div>
-                                    </div>
+                                    ))}
                                 </div>
                             ) : (
                                 <div className="flex gap-5">
@@ -205,9 +206,9 @@ export const ProjectsMoreSection = memo(function ProjectsMoreSection({ isMobile 
                                 </div>
                             )}
                         </div>
-                        <h3 className="text-xl font-bold text-white mb-2">Event Management System</h3>
+                        <h3 className="text-xl font-bold text-white mb-2">Event Manager</h3>
                         <p className="text-white/60 mb-4 text-sm leading-relaxed">
-                            {isMobile 
+                            {isPhone 
                                 ? "Modern platform with real-time sync and 3-tier RBAC system. Built with Flask and Firebase."
                                 : "A modern event management platform featuring real-time data synchronization and a robust 3-tier Role-Based Access Control (RBAC) system. Built with Flask and Firebase for seamless performance."
                             }
@@ -216,53 +217,32 @@ export const ProjectsMoreSection = memo(function ProjectsMoreSection({ isMobile 
                             <span className="text-xs text-white/40 font-mono">Python</span>
                             <span className="text-xs text-white/40 font-mono">Flask</span>
                             <span className="text-xs text-white/40 font-mono">Firebase</span>
-                            {!isMobile && <span className="text-xs text-white/40 font-mono">RBAC</span>}
+                            {!isPhone && <span className="text-xs text-white/40 font-mono">RBAC</span>}
                         </div>
                     </div>
 
                     {/* AR Object Visualizer */}
-                    <div className={`group p-6 rounded-2xl ${isMobile ? 'bg-white/5 border border-white/10' : 'brutal-card'}`}>
+                    <div className={`group p-6 rounded-2xl ${isPhone ? 'bg-white/5 border-2 border-white shadow-[4px_4px_0px_#f0f0f2]' : 'brutal-card'}`}>
                         <div className="flex justify-between items-start mb-4">
-                            <div className={`p-3 bg-purple-500/20 rounded-lg text-purple-400 text-xl ${isMobile ? '' : 'brutal-border'}`}><FaCloud /></div>
-                            {!isMobile ? (
-                                <div className="relative w-[120px] h-[40px] flex items-center justify-center">
-                                    {/* Static icons - visible by default */}
-                                    <div className="absolute flex gap-5 transition-all duration-500 ease-out opacity-100 group-hover:opacity-0">
-                                        <a href="https://github.com/Kathari-Hima-kishore/AR-3D-Visualizer" target="_blank" rel="noopener noreferrer" className="text-white/40 hover:text-white transition-colors">
-                                            <FaCode size={18} />
-                                        </a>
-                                        <a href="https://arobjectvisualizer.vercel.app/" target="_blank" rel="noopener noreferrer" className="text-white/40 hover:text-white transition-colors">
-                                            <FaExternalLinkAlt size={18} />
-                                        </a>
-                                    </div>
-                                    {/* Capsule with enlarged icons - visible on hover */}
-                                    <div className="absolute flex items-center bg-white/5 rounded-full px-3 py-1.5 border border-white/10 transition-all duration-500 ease-out opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-hover:bg-white/10 group-hover:border-white/20">
-                                        <div 
-                                          className="relative"
-                                          onMouseEnter={() => setHoveredIcon('ar-github')}
-                                          onMouseLeave={() => setHoveredIcon(null)}
-                                        >
-                                          <a href="https://github.com/Kathari-Hima-kishore/AR-3D-Visualizer" target="_blank" rel="noopener noreferrer" className="p-2 text-white/40 hover:text-white transition-colors rounded-full hover:bg-white/10 block">
-                                            <FaCode size={20} />
-                                          </a>
-                                          {hoveredIcon === 'ar-github' && (
-                                            <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-white/60 font-mono whitespace-nowrap">Source</span>
-                                          )}
+                            <div className={`p-3 bg-purple-500/20 rounded-lg text-purple-400 text-xl ${isPhone ? '' : 'brutal-border'}`}><FaCloud /></div>
+                            {!isPhone ? (
+                                <div className="flex items-center gap-1 rounded-full px-1.5 py-1 transition-all duration-300 ease-out group-hover:bg-white/5 group-hover:border group-hover:border-white/10 group-hover:px-2 group-hover:py-1.5 border border-transparent">
+                                    {[
+                                        { href: "https://github.com/Kathari-Hima-kishore/AR-3D-Visualizer", label: "Source", icon: FaCode, id: "ar-github" },
+                                        { href: "https://arobjectvisualizer.vercel.app/", label: "Live", icon: FaExternalLinkAlt, id: "ar-live" },
+                                    ].map((item, idx, arr) => (
+                                        <div key={item.id} className="flex items-center">
+                                            <div className="relative" onMouseEnter={() => setHoveredIcon(item.id)} onMouseLeave={() => setHoveredIcon(null)}>
+                                                <a href={item.href} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center w-9 h-9 rounded-full text-white/40 hover:text-white hover:bg-white/10 transition-all duration-300 ease-out">
+                                                    <item.icon size={18} />
+                                                </a>
+                                                <span className={`absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-white/60 font-mono whitespace-nowrap transition-all duration-200 ${hoveredIcon === item.id ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-1 pointer-events-none'}`}>
+                                                    {item.label}
+                                                </span>
+                                            </div>
+                                            {idx < arr.length - 1 && <div className="w-px h-4 bg-white/0 group-hover:bg-white/10 transition-colors duration-300 mx-0.5" />}
                                         </div>
-                                        <div className="w-px h-5 bg-white/10 mx-1" />
-                                        <div 
-                                          className="relative"
-                                          onMouseEnter={() => setHoveredIcon('ar-live')}
-                                          onMouseLeave={() => setHoveredIcon(null)}
-                                        >
-                                          <a href="https://arobjectvisualizer.vercel.app/" target="_blank" rel="noopener noreferrer" className="p-2 text-white/40 hover:text-white transition-colors rounded-full hover:bg-white/10 block">
-                                            <FaExternalLinkAlt size={20} />
-                                          </a>
-                                          {hoveredIcon === 'ar-live' && (
-                                            <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-white/60 font-mono whitespace-nowrap">Live</span>
-                                          )}
-                                        </div>
-                                    </div>
+                                    ))}
                                 </div>
                             ) : (
                                 <div className="flex gap-5">
@@ -277,7 +257,7 @@ export const ProjectsMoreSection = memo(function ProjectsMoreSection({ isMobile 
                         </div>
                         <h3 className="text-xl font-bold text-white mb-2">AR Object Visualizer</h3>
                         <p className="text-white/60 mb-4 text-sm leading-relaxed">
-                            {isMobile 
+                            {isPhone 
                                 ? "Web-based AR experience for visualizing 3D models in real-time directly in your browser."
                                 : "A seamless web-based Augmented Reality experience. Visualize and interact with complex 3D models in real-time directly in your browser. Features interactive object manipulation (scale, rotate, place) without native app installation."
                             }
@@ -286,78 +266,11 @@ export const ProjectsMoreSection = memo(function ProjectsMoreSection({ isMobile 
                             <span className="text-xs text-white/40 font-mono">React</span>
                             <span className="text-xs text-white/40 font-mono">Node.js</span>
                             <span className="text-xs text-white/40 font-mono">WebGL</span>
-                            {!isMobile && <span className="text-xs text-white/40 font-mono">WebAR</span>}
+                            {!isPhone && <span className="text-xs text-white/40 font-mono">WebAR</span>}
                         </div>
                     </div>
 
-                    {/* Open Chat */}
-                    <div className={`group p-6 rounded-2xl ${isMobile ? 'bg-white/5 border border-white/10' : 'brutal-card'}`}>
-                        <div className="flex justify-between items-start mb-4">
-                            <div className={`p-3 bg-green-500/20 rounded-lg text-green-400 text-xl ${isMobile ? '' : 'brutal-border'}`}><FaCode /></div>
-                            {!isMobile ? (
-                                <div className="relative w-[120px] h-[40px] flex items-center justify-center">
-                                    {/* Static icons - visible by default */}
-                                    <div className="absolute flex gap-5 transition-all duration-500 ease-out opacity-100 group-hover:opacity-0">
-                                        <a href="https://github.com/Kathari-Hima-kishore/real-time-community-open-chat" target="_blank" rel="noopener noreferrer" className="text-white/40 hover:text-white transition-colors">
-                                            <FaCode size={18} />
-                                        </a>
-                                        <a href="https://kathari-hima-kishore.github.io/real-time-community-open-chat/" target="_blank" rel="noopener noreferrer" className="text-white/40 hover:text-white transition-colors">
-                                            <FaExternalLinkAlt size={18} />
-                                        </a>
-                                    </div>
-                                    {/* Capsule with enlarged icons - visible on hover */}
-                                    <div className="absolute flex items-center bg-white/5 rounded-full px-3 py-1.5 border border-white/10 transition-all duration-500 ease-out opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-hover:bg-white/10 group-hover:border-white/20">
-                                        <div 
-                                          className="relative"
-                                          onMouseEnter={() => setHoveredIcon('chat-github')}
-                                          onMouseLeave={() => setHoveredIcon(null)}
-                                        >
-                                          <a href="https://github.com/Kathari-Hima-kishore/real-time-community-open-chat" target="_blank" rel="noopener noreferrer" className="p-2 text-white/40 hover:text-white transition-colors rounded-full hover:bg-white/10 block">
-                                            <FaCode size={20} />
-                                          </a>
-                                          {hoveredIcon === 'chat-github' && (
-                                            <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-white/60 font-mono whitespace-nowrap">Source</span>
-                                          )}
-                                        </div>
-                                        <div className="w-px h-5 bg-white/10 mx-1" />
-                                        <div 
-                                          className="relative"
-                                          onMouseEnter={() => setHoveredIcon('chat-live')}
-                                          onMouseLeave={() => setHoveredIcon(null)}
-                                        >
-                                          <a href="https://kathari-hima-kishore.github.io/real-time-community-open-chat/" target="_blank" rel="noopener noreferrer" className="p-2 text-white/40 hover:text-white transition-colors rounded-full hover:bg-white/10 block">
-                                            <FaExternalLinkAlt size={20} />
-                                          </a>
-                                          {hoveredIcon === 'chat-live' && (
-                                            <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-white/60 font-mono whitespace-nowrap">Live</span>
-                                          )}
-                                        </div>
-                                    </div>
-                                </div>
-                            ) : (
-                                <div className="flex gap-5">
-                                    <a href="https://github.com/Kathari-Hima-kishore/real-time-community-open-chat" target="_blank" rel="noopener noreferrer" className="text-white/40 hover:text-white transition-colors">
-                                        <FaCode size={18} />
-                                    </a>
-                                    <a href="https://kathari-hima-kishore.github.io/real-time-community-open-chat/" target="_blank" rel="noopener noreferrer" className="text-white/40 hover:text-white transition-colors">
-                                        <FaExternalLinkAlt size={18} />
-                                    </a>
-                                </div>
-                            )}
-                        </div>
-                        <h3 className="text-xl font-bold text-white mb-2">Real-Time Community Chat</h3>
-                        <p className="text-white/60 mb-4 text-sm leading-relaxed">
-                            {isMobile
-                                ? "Lightweight real-time messaging platform built with pure HTML, CSS, and JavaScript."
-                                : "A lightweight, real-time messaging platform designed for open community discussions. Built with pure HTML, CSS, and JavaScript for simplicity and speed."
-                            }
-                        </p>
-                        <div className="flex gap-2 flex-wrap">
-                            <span className="text-xs text-white/40 font-mono">HTML5</span>
-                            <span className="text-xs text-white/40 font-mono">CSS3</span>
-                            <span className="text-xs text-white/40 font-mono">JavaScript</span>
-                        </div>
-                    </div>
+
                 </div>
             </motion.div>
         </section>

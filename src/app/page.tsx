@@ -1,15 +1,18 @@
 'use client'
 
 import SmoothScroll from '@/components/SmoothScroll'
-import { SectionSnap } from '@/components/SectionSnap'
 import { Loader } from '@/components/ui/Loader'
 import { PhaseIndicator } from '@/components/ui/PhaseIndicator'
 import { ProgressBar } from '@/components/ui/ProgressBar'
-import { useState, useEffect, Suspense, lazy } from 'react'
+import { useState, useEffect, memo, startTransition } from 'react'
 import { useDeviceType } from '@/lib/device'
-import { SplinePlaceholder } from '@/components/ui/SplinePlaceholder'
 
 import dynamic from 'next/dynamic'
+
+const SplineBackground = dynamic(
+  () => import('@/components/SplineBackground').then((m) => m.SplineBackground),
+  { ssr: false }
+)
 
 // Lazy Load Section Components
 const HeroSection = dynamic(() => import('@/components/sections/HeroSection').then(mod => mod.HeroSection))
@@ -22,9 +25,6 @@ const CertificationSection = dynamic(() => import('@/components/sections/Certifi
 const ContactSection = dynamic(() => import('@/components/sections/ContactSection').then(mod => mod.ContactSection))
 const StarryBackground = dynamic(() => import('@/components/StarryBackground').then(mod => mod.StarryBackground), { ssr: false })
 
-// Pre-load Spline component once at module level
-const SplineBackgroundLazy = lazy(() => import('@/components/SplineBackground').then(mod => ({ default: mod.SplineBackground })))
-
 const PHASES = [
   { id: 1, name: 'Introduction', title: 'Welcome' },
   { id: 2, name: 'Skills', title: 'Technical Arsenal' },
@@ -36,56 +36,50 @@ const PHASES = [
   { id: 8, name: 'Contact', title: 'Let\'s Connect' },
 ] as const
 
+interface SectionsProps {
+  isMobileLayout: boolean
+  isTabletLandscape: boolean
+  isTabletPortrait: boolean
+}
+
+/**
+ * The whole section deck behind a memo boundary.
+ *
+ * `activePhase` is state in Home, so without this every scroll past a section
+ * boundary re-rendered all eight sections. All props below are stable booleans,
+ * so React now bails out here and only the tiny indicator + 3D layer update.
+ */
+const PortfolioSections = memo(function PortfolioSections({
+  isMobileLayout,
+  isTabletLandscape,
+  isTabletPortrait,
+}: SectionsProps) {
+  return (
+    <main className={`relative z-10 canvas-overlay-mode flex flex-col ${isMobileLayout ? 'pb-24' : 'pb-48'} ${isTabletLandscape ? 'gap-48 px-4' : isMobileLayout ? 'gap-0 px-4' : 'gap-48 md:gap-72'}`}>
+      <HeroSection isMobile={isMobileLayout} />
+      <SkillsSection isMobile={isMobileLayout} isTabletLandscape={isTabletLandscape} isTabletPortrait={isTabletPortrait} />
+      <CertificationSection isMobile={isMobileLayout} isTabletLandscape={isTabletLandscape} isTabletPortrait={isTabletPortrait} />
+      <ExperienceSection isMobile={isMobileLayout} isTabletLandscape={isTabletLandscape} isTabletPortrait={isTabletPortrait} />
+      <ProjectsSection isMobile={isMobileLayout} isTabletLandscape={isTabletLandscape} isTabletPortrait={isTabletPortrait} />
+      <ProjectsMoreSection isMobile={isMobileLayout} isTabletLandscape={isTabletLandscape} />
+      <EducationSection isMobile={isMobileLayout} />
+      <ContactSection isMobile={isMobileLayout} />
+    </main>
+  )
+})
+
 export default function Home() {
   const [isLoading, setIsLoading] = useState(true)
   const [activePhase, setActivePhase] = useState(1)
-  const [splinePreloaded, setSplinePreloaded] = useState(false)
-  const [heroVisible, setHeroVisible] = useState(false)
-  const [splineLoaded, setSplineLoaded] = useState(false)
-  const { isReady, isMobile, isTablet, orientation } = useDeviceType()
+  const { isReady, isMobile, isTablet, orientation, viewportWidth, viewportHeight } = useDeviceType()
 
-  // Observe Hero section visibility for deferred Spline loading
+  // Initial load timer - shorter for mobile/tablet
   useEffect(() => {
     if (!isReady) return
-    // Don't load Spline for mobile or tablet (any orientation)
-    if (isMobile || isTablet) return
-    
-    const hero = document.getElementById('phase-1')
-    if (!hero) return
-    
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setHeroVisible(entry.isIntersecting)
-      },
-      { rootMargin: '200px', threshold: 0.1 }
-    )
-    
-    observer.observe(hero)
-    return () => observer.disconnect()
-  }, [isReady, isMobile, isTablet])
-
-  // Preload Spline chunk in background for desktop only
-  useEffect(() => {
-    if (!isReady) return
-    // Don't preload for mobile or tablet (any orientation)
-    if (isMobile || isTablet) return
-    
-    // Start preloading immediately
-    import('@/components/SplineBackground').then(() => {
-      setSplinePreloaded(true)
-    })
-  }, [isReady, isMobile, isTablet])
-
-  // Initial load timer - shorter for mobile/tablet, wait for spline preload on desktop
-  useEffect(() => {
-    if (!isReady) return // Wait for device detection
-    // Only wait for spline preload on desktop (not mobile/tablet)
-    if (!isMobile && !isTablet && !splinePreloaded) return
-    
     const loadTime = isMobile ? 500 : isTablet ? 600 : 1000
     const timer = setTimeout(() => setIsLoading(false), loadTime)
     return () => clearTimeout(timer)
-  }, [isMobile, isReady, splinePreloaded, isTablet])
+  }, [isMobile, isReady, isTablet])
 
   // Optimize: Use IntersectionObserver instead of scroll listener
   useEffect(() => {
@@ -97,7 +91,9 @@ export default function Home() {
           if (entry.isIntersecting) {
             const phaseId = parseInt(entry.target.id.replace('phase-', ''), 10)
             if (!isNaN(phaseId)) {
-              setActivePhase(phaseId)
+              // Low priority: the indicator and 3D layer are not worth blocking
+              // a frame of scrolling for.
+              startTransition(() => setActivePhase(phaseId))
             }
           }
         })
@@ -123,64 +119,41 @@ export default function Home() {
   // Determine if we should use mobile layout - both mobile AND tablet always use simplified view
   const isMobileLayout = isMobile || isTablet
 
-  // The 3D scene stays mounted for the entire desktop session instead of
-  // being torn down once it scrolls away. Unmounting/disabling it caused a
-  // ~1s reload + full-size pop when scrolling back up. Instead, SplineBackground
-  // freezes it in place (render loop halted, last frame intact) while it is
-  // off-viewport, so the rest of the page keeps the GPU to itself and scrolling
-  // back up resumes the exact same instance instantly.
+  // Tablets in landscape get roomier gaps between sections (they have the
+  // horizontal canvas for it) while portrait tablets keep the tight mobile flow.
+  // Detected by orientation + the viewport's SHORT side (>= 600px), so it works
+  // even when a large touch device is mis-classified as "mobile" by UA sniffing,
+  // while phones in landscape (short side ~360-430px) are excluded.
+  const isTabletSized = isMobileLayout && Math.min(viewportWidth, viewportHeight) >= 600
+  const isTabletLandscape = isTabletSized && orientation === 'landscape'
+  const isTabletPortrait = isTabletSized && orientation === 'portrait'
+
+  // The 3D scene stays mounted for the whole desktop session after it fades in.
   const showSpline = !isMobileLayout
 
-  // On desktop, show "Loading 3D Experience" overlay until Spline actually loads
-  // Only show during initial load or while the scene is still in play (phases 1-3)
-  // to avoid getting stuck if the user scrolls past before Spline finishes.
-  const showPlaceholder = !isMobileLayout && !splineLoaded && (isLoading || activePhase <= 3)
-
-  // Only render Spline on desktop (> 1024px)
   return (
     <SmoothScroll>
       {isLoading && isMobileLayout && <Loader isMobile={true} />}
+      {showSpline && <SplineBackground activePhase={activePhase} />}
 
-      {/* Loading overlay for desktop - persists until Spline 3D object finishes loading */}
-      {showPlaceholder && (
-        <div className="fixed inset-0 z-50 bg-bg">
-          <SplinePlaceholder />
-        </div>
-      )}
+      {/* Mobile layout: a purple top bar shows how far through the deck the
+          user is. Desktop keeps the clickable phase dots on the right. */}
+      {isReady && isMobileLayout && <ProgressBar />}
 
-      {/* Spline background - ONLY loaded on desktop during phase 1 and 2 */}
-      {showSpline && (
-        <Suspense fallback={null}>
-          <SplineBackgroundLazy 
-            isLoading={isLoading} 
-            activePhase={activePhase}
-            onLoaded={() => setSplineLoaded(true)}
-          />
-        </Suspense>
-      )}
-
-      {isReady && (isMobileLayout ? (
-        <ProgressBar />
-      ) : (
+      {isReady && !isMobileLayout && (
         <PhaseIndicator phases={PHASES as any} activePhase={activePhase} />
-      ))}
+      )}
 
       <StarryBackground />
 
-      {/* PC-only deck snapping: a small wheel nudge glides to the next/previous
-          section start, skipping the dead gaps between sections. */}
-      <SectionSnap enabled={isReady && !isMobileLayout && !isLoading} />
+      {/* Scrolling is left completely native to Lenis everywhere: no wheel
+          capture, no section-boundary stops and no swipe snapping. */}
 
-      <main className={`relative z-10 canvas-overlay-mode flex flex-col pb-48 ${isMobileLayout ? 'gap-16 px-4' : 'gap-48 md:gap-72'}`}>
-        <HeroSection isMobile={isMobileLayout} />
-        <SkillsSection isMobile={isMobileLayout} />
-        <CertificationSection isMobile={isMobileLayout} />
-        <ExperienceSection isMobile={isMobileLayout} />
-        <ProjectsSection isMobile={isMobileLayout} />
-        <ProjectsMoreSection isMobile={isMobileLayout} />
-        <EducationSection isMobile={isMobileLayout} />
-        <ContactSection isMobile={isMobileLayout} />
-      </main>
+      <PortfolioSections
+        isMobileLayout={isMobileLayout}
+        isTabletLandscape={isTabletLandscape}
+        isTabletPortrait={isTabletPortrait}
+      />
     </SmoothScroll>
   )
 }

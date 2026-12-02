@@ -9,9 +9,11 @@ import { useDeviceType } from '@/lib/device'
 
 interface SkillsSectionProps {
   isMobile?: boolean
+  isTabletLandscape?: boolean
+  isTabletPortrait?: boolean
 }
 
-export const SkillsSection = memo(function SkillsSection({ isMobile = false }: SkillsSectionProps) {
+export const SkillsSection = memo(function SkillsSection({ isMobile = false, isTabletLandscape = false, isTabletPortrait = false }: SkillsSectionProps) {
     const [showSkillsList, setShowSkillsList] = useState(false)
     const [animateIcons, setAnimateIcons] = useState(false)
     const sectionRef = useRef<HTMLElement>(null)
@@ -20,6 +22,9 @@ export const SkillsSection = memo(function SkillsSection({ isMobile = false }: S
     // Tablet (any orientation) and mobile always use the simplified layout
     const isTablet = deviceType === 'tablet'
     const useMobileLayout = isMobile || isTablet
+
+    // Desktop keeps the 3D scene as the section's content; the list stays
+    // behind the "View List" toggle.
 
     // Mobile: trigger icon animation when section enters viewport
     useEffect(() => {
@@ -51,31 +56,27 @@ export const SkillsSection = memo(function SkillsSection({ isMobile = false }: S
     }, [showSkillsList, useMobileLayout])
 
     return (
-        <section ref={sectionRef} id="phase-2" className={`min-h-screen w-full relative flex ${useMobileLayout ? 'flex-col p-3 pt-6 items-center' : 'items-center justify-center p-4'}`}>
+        <section ref={sectionRef} id="phase-2" className={`min-h-screen w-full relative flex ${useMobileLayout ? 'flex-col items-center justify-start p-4 pt-24' : 'items-center justify-center p-4'}`}>
 
-            {/* Heading - Desktop Absolute */}
-            {!useMobileLayout && (
-                <div className="absolute z-30 pointer-events-auto top-10 left-6 md:top-16 md:left-16">
-                    <h2 className="font-black text-white/80 drop-shadow-2xl tracking-tighter text-5xl">
-                        Skills & Tools
-                    </h2>
-                </div>
-            )}
+            {/* Heading */}
+            <div className={`absolute z-30 pointer-events-auto ${useMobileLayout ? 'top-8 left-4' : 'top-10 left-6 md:top-16 md:left-16'}`}>
+                <motion.h2
+                    className={`font-black text-white/80 drop-shadow-2xl tracking-tighter ${isTabletLandscape ? 'text-6xl' : isTabletPortrait ? 'text-5xl' : useMobileLayout ? 'text-3xl' : 'text-5xl'}`}
+                    initial={useMobileLayout ? { opacity: 0, y: -20 } : false}
+                    animate={useMobileLayout ? { opacity: 1, y: 0 } : undefined}
+                    transition={{ duration: 0.6 }}
+                >
+                    Skills &amp; Tools
+                </motion.h2>
+            </div>
 
-            {/* Mobile/Tablet Portrait: Show Orbital Constellation */}
+            {/* Mobile/Tablet: Orbital Constellation */}
             {useMobileLayout ? (
-                <div className="w-full flex-1 flex flex-col justify-center">
-                    <motion.h2 
-                        className="font-black text-white/80 drop-shadow-2xl tracking-tighter text-3xl mb-2"
-                        initial={{ opacity: 0, y: -20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.6 }}
-                    >
-                        Skills &amp; Tools
-                    </motion.h2>
-                    <div className="w-full flex items-center justify-center">
-                        <OrbitalSkills animateIcons={animateIcons} />
-                    </div>
+                <div className="w-full flex items-center justify-center mt-[70px]">
+                    <OrbitalSkills
+                        animateIcons={animateIcons}
+                        size={isTabletPortrait ? 'small' : isTabletLandscape ? 'compact' : 'default'}
+                    />
                 </div>
             ) : (
                 <>
@@ -124,7 +125,7 @@ export const SkillsSection = memo(function SkillsSection({ isMobile = false }: S
                                         {/* Cloud */}
                                         <div className="brutal-card-accent p-6 rounded-2xl group">
                                             <div className="w-12 h-12 bg-purple-500/20 rounded-xl flex items-center justify-center mb-4 text-purple-400 text-2xl group-hover:scale-110 transition-transform"><DesktopCloudIcon animate={animateIcons} loop /></div>
-                                            <h4 className="text-xl font-bold text-white mb-3">Cloud &amp; DevOps</h4>
+                                            <h4 className="text-xl font-bold text-white mb-3">Cloud Stack</h4>
                                             <ul className="space-y-2 text-white/60 text-sm">
                                                 <li>Microsoft Azure</li>
                                                 <li>AWS</li>

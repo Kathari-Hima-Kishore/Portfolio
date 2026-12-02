@@ -39,9 +39,9 @@ export function MobileNotice() {
 
                 <button
                     onClick={handleDismiss}
-                    className="w-full py-2.5 bg-accent/20 border border-accent/40 rounded-xl hover:bg-accent/30 transition-colors text-white text-sm font-medium flex items-center justify-center gap-2"
+                    className="ghost-sweep ghost-sweep-classic w-full py-2.5 justify-center text-sm"
                 >
-                    Continue <FaArrowRight className="text-xs" />
+                    <span className="txt">Continue</span> <FaArrowRight className="text-xs" />
                 </button>
             </div>
         </div>

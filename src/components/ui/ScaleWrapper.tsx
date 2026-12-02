@@ -28,14 +28,18 @@ export const ScaleWrapper = ({ children }: { children: React.ReactNode }) => {
 
     useEffect(() => {
         const calc = () => {
-            const w = window.innerWidth
+            // Use the layout viewport (excludes the vertical scrollbar) so the
+            // zoomed 1440px box lands exactly on the available width. Using
+            // window.innerWidth (scrollbar included) overflowed by ~17px.
+            const w = document.documentElement.clientWidth || window.innerWidth
             const BASE = 1440
 
             // Only genuine desktop screens scale. Mobile/tablet keep the
             // natural viewport so 100vh sections fill the screen edge to edge.
             if (getDeviceType() === 'pc' && w < BASE && w >= 1024) {
-                // Round to 2 decimal places to avoid triggering repaint on micro changes
-                setZoom(Math.round((w / BASE) * 100) / 100)
+                // Floor (never round up) so the zoomed box can never spill past
+                // the client width; 3 decimals keeps the value stable on resize.
+                setZoom(Math.floor((w / BASE) * 1000) / 1000)
             } else {
                 setZoom(null) // no scaling needed for mobile/tablet or large screens
             }

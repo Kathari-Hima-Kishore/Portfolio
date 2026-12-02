@@ -28,7 +28,9 @@ export function PdfViewer({ url }: PdfViewerProps) {
     async function load() {
       try {
         const pdfjs = await import('pdfjs-dist')
-        pdfjs.GlobalWorkerOptions.workerSrc = '/workers/pdf.worker.min.mjs'
+        if (typeof window !== 'undefined' && !pdfjs.GlobalWorkerOptions.workerSrc) {
+          pdfjs.GlobalWorkerOptions.workerSrc = '/workers/pdf.worker.min.mjs'
+        }
 
         const task = pdfjs.getDocument({ url })
         loadingTask = task
@@ -46,7 +48,8 @@ export function PdfViewer({ url }: PdfViewerProps) {
         }
         if (cancelled) return
         setPages(data)
-      } catch {
+      } catch (err) {
+        console.error('PdfViewer failed to load PDF:', err)
         if (!cancelled) setError(true)
       }
     }

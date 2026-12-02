@@ -3,15 +3,23 @@ const nextConfig = {
   // Disable the 'N' (Next.js build compilation indicator) in the bottom right corner
   devIndicators: false,
 
-  // Tell Webpack to compile ESM-only Spline module correctly for Next.js
+  // Allow dev access from local network IPs (HMR/websocket).
+  allowedDevOrigins: ['192.168.29.11'],
+
+  // Spline ships ESM that needs transpilation in Next.
   transpilePackages: ['@splinetool/react-spline'],
 
   images: {
-    domains: ['localhost'],
+    remotePatterns: [
+      {
+        protocol: 'http',
+        hostname: 'localhost',
+      },
+    ],
   },
 
   // Prevent browser from sniffing .spline files as fonts
-  // by setting the correct Content-Type and X-Content-Type-Options headers
+  // by setting the correct Content-Type and X-Content-Type-Options headers.
   async headers() {
     return [
       {
@@ -30,14 +38,10 @@ const nextConfig = {
     ];
   },
 
-  // Enable static file serving for .spline files
-  webpack: (config) => {
-    config.module.rules.push({
-      test: /\.spline$/,
-      use: 'file-loader',
-    });
-    return config;
-  },
+  // Next 16 defaults to Turbopack; an empty config acknowledges that we have
+  // no Turbopack-specific overrides (the old webpack file-loader rule for
+  // .spline imports was unused — the scene is loaded by URL).
+  turbopack: {},
 };
 
 module.exports = nextConfig;

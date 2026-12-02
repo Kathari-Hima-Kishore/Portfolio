@@ -110,7 +110,7 @@ export const TabletContactSection = memo(function TabletContactSection({ isPortr
                         variants={sectionVariants}
                     >
                         <motion.div 
-                            className="brutal-card p-6 md:p-8 transition-all duration-300"
+                            className={`brutal-card p-6 md:p-8 transition-all duration-300 ${isPortrait ? 'rounded-2xl overflow-hidden' : ''}`}
                         >
                             {/* Animated Grid Background */}
                             <motion.div 

@@ -113,18 +113,18 @@ export function ResumeModal({ isMobile = false }: ResumeModalProps) {
                 <div className="flex flex-col gap-4">
                   <button
                     onClick={openInNewTab}
-                    className="w-full py-3 flex items-center justify-center gap-2.5 font-semibold text-sm bg-accent-light text-bg border-brutal border-text shadow-[3px_3px_0px_#f0f0f2] hover:shadow-[1px_1px_0px_#f0f0f2] hover:translate-x-[2px] hover:translate-y-[2px] transition-all"
+                    className="ghost-sweep ghost-sweep-classic w-full py-3 justify-center text-sm"
                   >
                     <FiExternalLink className="w-4 h-4" />
-                    Open in new tab
+                    <span className="txt">Open in new tab</span>
                   </button>
 
                   <button
                     onClick={downloadResume}
-                    className="w-full py-3 flex items-center justify-center gap-2.5 font-semibold text-sm bg-transparent text-text border-brutal border-text shadow-[3px_3px_0px_#f0f0f2] hover:shadow-[1px_1px_0px_#f0f0f2] hover:translate-x-[2px] hover:translate-y-[2px] transition-all"
+                    className="ghost-sweep ghost-sweep-classic w-full py-3 justify-center text-sm"
                   >
                     <FiDownload className="w-4 h-4" />
-                    Download resume
+                    <span className="txt">Download resume</span>
                   </button>
                 </div>
               </div>

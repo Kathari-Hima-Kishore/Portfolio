@@ -1,8 +1,7 @@
 'use client'
 
-import React from 'react'
-import { motion } from 'framer-motion'
 import { memo } from 'react'
+import { motion } from 'framer-motion'
 
 interface CubeButtonProps {
     text: string
@@ -10,24 +9,18 @@ interface CubeButtonProps {
     className?: string
 }
 
+/**
+ * Shared action button. Uses the site-wide "ghost sweep" hover (purple swipe),
+ * matching the hero's GitHub / Resume buttons so every button looks the same.
+ */
 export const CubeButton = memo(function CubeButton({ text, onClick, className }: CubeButtonProps) {
     return (
         <motion.button
             onClick={onClick}
-            className={`btn-cube cube cube-hover ${className || ''}`}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+            className={`ghost-sweep ghost-sweep-classic px-6 py-3 text-sm uppercase tracking-widest font-bold ${className || ''}`}
+            whileTap={{ scale: 0.97 }}
         >
-            <div className="bg-top">
-                <div className="bg-inner"></div>
-            </div>
-            <div className="bg-right">
-                <div className="bg-inner"></div>
-            </div>
-            <div className="bg">
-                <div className="bg-inner"></div>
-            </div>
-            <div className="text uppercase">{text}</div>
+            <span className="txt">{text}</span>
         </motion.button>
     )
 })

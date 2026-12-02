@@ -25,14 +25,13 @@ export const HeroSection = memo(function HeroSection({ isMobile = false }: HeroS
                 className={`max-w-7xl w-full mx-auto ${isMobile ? 'text-center' : 'grid grid-cols-1 md:grid-cols-12 gap-12'}`}
             >
                 <div className={`flex flex-col justify-center ${isMobile ? 'w-full items-center px-2' : 'items-start md:col-span-7'}`}>
-                    <p className={`text-accent uppercase mb-6 font-medium text-center ${isMobile ? 'text-sm tracking-[0.25em]' : 'text-sm tracking-[0.3em]'}`}>Hello, World.</p>
-                    <h1 className={`font-black text-white leading-[0.9] mb-6 ${isMobile ? 'text-5xl sm:text-6xl' : 'text-6xl md:text-8xl'}`}>
-                        Kathari <br /> <span className="text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-500">Hima Kishore</span>
+                    <p className={`text-accent uppercase mb-6 font-medium text-center ${isMobile ? 'text-sm tracking-[0.25em]' : 'text-sm tracking-[0.3em]'}`}>Hello, I'm</p>
+                    {/* Two lines on phone: "Kathari" over "Hima Kishore". */}
+                    <h1 className={`font-black text-white leading-[0.9] mb-6 ${isMobile ? 'text-[clamp(2rem,10.5vw,5.5rem)]' : 'text-6xl md:text-8xl'}`}>
+                        Kathari <br /> <span className="text-white">Hima Kishore</span>
                     </h1>
-                    <h2 className={`text-accent-light font-light mb-8 ${isMobile ? 'text-xl sm:text-2xl' : 'text-2xl md:text-3xl'}`}>Aspiring Full Stack Cloud Engineer</h2>
-                    <p className={`text-white/70 leading-relaxed mb-10 ${isMobile ? 'text-base max-w-md mx-auto' : 'text-lg md:text-xl max-w-lg'}`}>
-                        Building scalable, secure, and intelligent web solutions.
-                    </p>
+                    <h2 className={`text-accent-light font-light mb-8 ${isMobile ? 'text-xl sm:text-2xl' : 'text-2xl md:text-3xl'}`}>Aspiring Software Engineer</h2>
+        
 
                     <div className={`flex gap-8 pointer-events-auto ${isMobile ? 'flex-row w-full max-w-sm mx-auto' : ''}`}>
                         <a href="https://github.com/Kathari-Hima-kishore" target="_blank" rel="noopener noreferrer"

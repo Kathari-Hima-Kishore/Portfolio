@@ -4,18 +4,24 @@ import React, { useEffect, useState } from 'react'
 import { useDeviceType, hasGPUAcceleration } from '@/lib/device'
 import { FaExclamationTriangle, FaPlug, FaTimes } from 'react-icons/fa'
 
+/** Page-load scoped flag shared with the 3D layer (see SplineBackground). */
+type NoticeWindow = Window & { __gpuNoticeDismissed?: boolean }
+
 export const DeviceHandler = ({ children }: { children: React.ReactNode }) => {
     const { deviceType, isPC } = useDeviceType()
     const [gpuNotice, setGpuNotice] = useState<'off' | 'on' | null>(null)
     const [isCharging, setIsCharging] = useState<boolean | null>(null)
 
     useEffect(() => {
-        if (isPC) {
-            const hasGPU = hasGPUAcceleration()
-            const dismissed = sessionStorage.getItem('gpu-notice-dismissed')
-            if (!dismissed) {
-                setGpuNotice(hasGPU ? 'on' : 'off')
-            }
+        if (!isPC) return
+        if (hasGPUAcceleration()) {
+            // The power tip is remembered per tab so it does not nag on reload.
+            if (!sessionStorage.getItem('power-tip-dismissed')) setGpuNotice('on')
+        } else {
+            // The performance disclaimer is deliberately NOT remembered: with
+            // hardware acceleration off it must appear on every load, so the
+            // scene never starts parsing before the user opts in.
+            setGpuNotice('off')
         }
     }, [isPC])
 
@@ -44,7 +50,15 @@ export const DeviceHandler = ({ children }: { children: React.ReactNode }) => {
     const handleDismiss = (e: React.MouseEvent) => {
         e.preventDefault()
         e.stopPropagation()
-        sessionStorage.setItem('gpu-notice-dismissed', 'true')
+        if (gpuNotice === 'off') {
+            // Page-load scoped (not storage): survives React remounts, resets
+            // on reload so the disclaimer shows again next time.
+            ;(window as NoticeWindow).__gpuNoticeDismissed = true
+            // Let the 3D layer know it may mount now (PC without acceleration).
+            window.dispatchEvent(new Event('gpu-notice-dismissed'))
+        } else {
+            sessionStorage.setItem('power-tip-dismissed', 'true')
+        }
         setGpuNotice(null)
     }
 
@@ -76,10 +90,13 @@ export const DeviceHandler = ({ children }: { children: React.ReactNode }) => {
                         </div>
 
                         <div className="flex flex-col gap-3 pt-2">
+                            {/* Plain button on purpose: this screen only shows when
+                                hardware acceleration is off, so skip the sweep
+                                animation and keep the paint cost near zero. */}
                             <button
                                 type="button"
                                 onClick={handleDismiss}
-                                className="px-6 py-3 bg-red-500/20 border border-red-500/40 rounded-full hover:bg-red-500/30 transition-colors text-white"
+                                className="w-full px-6 py-3 border border-white/20 bg-white/[0.03] text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white"
                             >
                                 Continue Anyway
                             </button>

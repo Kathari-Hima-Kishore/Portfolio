@@ -7,7 +7,7 @@ const inter = Inter({ subsets: ['latin'] })
 import { DeviceHandler } from '@/components/ui/DeviceHandler'
 import { ScaleWrapper } from '@/components/ui/ScaleWrapper'
 import { MobileNotice } from '@/components/ui/MobileNotice'
-import { RotateNotice } from '@/components/ui/RotateNotice'
+import { PhoneLandscapeNotice } from '@/components/ui/PhoneLandscapeNotice'
 import { Analytics } from '@vercel/analytics/next'
 
 const SITE_URL = 'https://kathari-hima-kishore.tech'
@@ -74,56 +74,15 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <head>
-        <link rel="preload" href="/mething_copy.spline" as="fetch" crossOrigin="anonymous" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              window._audioContexts = [];
-              const originalCreate = window.AudioContext || window.webkitAudioContext;
-              if (originalCreate) {
-                  window.AudioContext = function(...args) {
-                    const ctx = new originalCreate(...args);
-                    window._audioContexts.push(ctx);
-                    return ctx;
-                  };
-                  window.webkitAudioContext = window.AudioContext;
-              }
-              // Stop Next.js 15 from showing full-page Dev Overlay for harmless Spline OpenType warnings
-              const originalError = console.error;
-              console.error = function(...args) {
-                const msg = args.map(a => (a && typeof a === 'object') ? (a.message || '') : String(a)).join(' ');
-                if (msg.includes('Unsupported OpenType signature PK')) {
-                  return; // Swallow it completely
-                }
-                originalError.apply(console, args);
-              };
-              if (typeof window !== 'undefined') {
-                window.addEventListener('error', function(e) {
-                  if (e.message && e.message.includes('Unsupported OpenType signature PK')) {
-                    e.stopImmediatePropagation();
-                    e.preventDefault();
-                  }
-                }, true);
-                window.addEventListener('unhandledrejection', function(e) {
-                  const msg = (e.reason && e.reason.message) ? e.reason.message : String(e.reason);
-                  if (msg.includes('Unsupported OpenType signature PK')) {
-                    e.stopImmediatePropagation();
-                    e.preventDefault();
-                  }
-                }, true);
-              }
-            `,
-          }}
-        />
       </head>
       <body className={`${inter.className} bg-bg text-text overflow-x-hidden`}>
         <Analytics />
+        <PhoneLandscapeNotice />
         <MobileNotice />
-        <RotateNotice />
         <DeviceHandler>
           <ScaleWrapper>
             {children}

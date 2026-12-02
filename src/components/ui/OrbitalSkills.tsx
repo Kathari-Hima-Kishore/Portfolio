@@ -18,7 +18,7 @@ interface SkillNode {
 const skillNodes: SkillNode[] = [
   {
     id: 'cloud',
-    name: 'Cloud & DevOps',
+    name: 'Cloud Stack',
     icon: <MobileCloudIcon />,
     color: 'from-purple-500 to-violet-400',
     glowColor: 'rgba(139, 92, 246, 0.5)',
@@ -63,13 +63,21 @@ const STATIC_POSITIONS = [
   { x: R, y: ORBIT_RADIUS / 2 }, // Backend - South-East (bottom right)
 ]
 
-export function OrbitalSkills({ animateIcons }: { animateIcons?: boolean }) {
+export function OrbitalSkills({ animateIcons, size = 'default' }: { animateIcons?: boolean; size?: 'default' | 'compact' | 'small' }) {
   const [expandedNode, setExpandedNode] = useState<string | null>(null)
   const [rotation, setRotation] = useState(0)
   const [isClient, setIsClient] = useState(false)
   const [nodePositions, setNodePositions] = useState(STATIC_POSITIONS)
   const [scale, setScale] = useState(1)
   const hostRef = useRef<HTMLDivElement>(null)
+
+  // Tile sizing per layout: phones use 80px tiles, tablet landscape is smaller
+  // (60px), tablet portrait smaller still (56px). The wrapper offset is always
+  // half the tile so it stays centred.
+  const nodeSizeClass =
+    size === 'small' ? 'w-14 h-14' : size === 'compact' ? 'w-[3.75rem] h-[3.75rem]' : 'w-20 h-20'
+  const nodeOffsetClass =
+    size === 'small' ? '-ml-7 -mt-7' : size === 'compact' ? '-ml-[1.875rem] -mt-[1.875rem]' : '-ml-10 -mt-10'
 
   // Fix hydration: only calculate positions on client side
   useEffect(() => {
@@ -96,8 +104,8 @@ export function OrbitalSkills({ animateIcons }: { animateIcons?: boolean }) {
       const width = el.clientWidth || window.innerWidth
       const height = window.innerHeight
       const byWidth = width / STAGE_W
-      const byHeight = (height * 0.7) / STAGE_H
-      const next = Math.min(byWidth, byHeight, 1.7)
+      const byHeight = (height * 0.85) / STAGE_H
+      const next = Math.min(byWidth, byHeight, 3.0)
       setScale(Math.round(Math.max(next, 0.55) * 100) / 100)
     }
 
@@ -191,7 +199,7 @@ export function OrbitalSkills({ animateIcons }: { animateIcons?: boolean }) {
         return (
           <motion.div
             key={node.id}
-            className="absolute left-1/2 top-1/2 -ml-8 -mt-8"
+            className={`absolute left-1/2 top-1/2 ${nodeOffsetClass}`}
             initial={{ x: pos.x, y: pos.y, scale: 0, opacity: 0 }}
             animate={{
               x: isExpanded ? 0 : pos.x,
@@ -210,7 +218,7 @@ export function OrbitalSkills({ animateIcons }: { animateIcons?: boolean }) {
                   setExpandedNode(node.id);
                 }
               }}
-              className={`relative w-16 h-16 rounded-2xl bg-gradient-to-br ${node.color} 
+              className={`relative ${nodeSizeClass} rounded-2xl bg-gradient-to-br ${node.color} 
                          flex items-center justify-center text-white text-xl
                          brutal-border z-10`}
               whileHover={{ scale: isOtherNode ? 1 : 1.15 }}
