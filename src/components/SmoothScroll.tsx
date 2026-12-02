@@ -40,7 +40,11 @@ function SmoothScroll({ children, isInsideModal = false }: LenisProps) {
         <ReactLenis
             root
             options={{
-                duration: 2,
+                // 2s of easing per jump kept the page animating for seconds
+                // after the last scroll input (measured: ~25 FPS for ~6s after
+                // stepping back through sections, even with the 3D scene off).
+                // 1.1 still reads as smooth but settles far sooner.
+                duration: 1.1,
                 prevent: (node) => {
                     if (isInsideModal) return true;
                     const modalOpen = node.classList.contains("modall");

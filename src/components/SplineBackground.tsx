@@ -1,8 +1,7 @@
 'use client'
 
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import Spline from '@splinetool/react-spline'
-import type { Application } from '@splinetool/runtime'
+import { Application } from '@splinetool/runtime'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { FaVolumeMute, FaVolumeUp } from 'react-icons/fa'
@@ -82,6 +81,7 @@ export const SplineBackground = memo(function SplineBackground({ activePhase, on
   const [soundOn, setSoundOn] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const wrapperRef = useRef<HTMLDivElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
   const appRef = useRef<Application | null>(null)
   const triggersRef = useRef<ScrollTrigger[]>([])
 
@@ -90,6 +90,16 @@ export const SplineBackground = memo(function SplineBackground({ activePhase, on
   useEffect(() => {
     callbacksRef.current = { onProgress, onSettled }
   }, [onProgress, onSettled])
+
+  // Render cadence: full rate only while the scene is actually on screen
+  // (phases 1-2). Everywhere else it asks for one frame every 400ms, which is
+  // enough to keep the pipeline hot without shading a full screen nobody can
+  // see — the deep sections were measuring 18-19 FPS when the scene rendered
+  // invisibly at full rate.
+  const visibleRef = useRef(true)
+  useEffect(() => {
+    visibleRef.current = activePhase <= 2
+  }, [activePhase])
 
   // Only the section where the scene sits centred and fully faded-in is
   // interactive / shows the sound toggle.
@@ -161,25 +171,91 @@ export const SplineBackground = memo(function SplineBackground({ activePhase, on
     }
   }, [isMobile, isTablet, hasGPUAcceleration, noticeDismissed])
 
-  // The scene stays mounted for the whole session: unmounting it past section 4
-  // made scrolling back up re-parse the 4.6 MB file and rebuild the WebGL
-  // context mid-scroll — a one-directional stall. Keeping it alive and paused
-  // costs nothing per frame and keeps both directions identical.
-  useEffect(() => {
-    if (!ready) return
+  // Mount the runtime against the canvas. The scene is driven in `manual`
+  // render mode: the render loop, event handling and animation clock stay
+  // alive permanently, and we decide how often a frame is actually shaded.
+  //
+  // Why not stop() the scene while it is faded out? Because both stop() and
+  // resizing the canvas make the renderer tear its pipeline down, and
+  // re-warming it takes seconds — measured on this machine as 9-23 FPS for
+  // ~6s after scrolling back to Skills, versus a steady 60 FPS when nothing
+  // changes. And simply never stopping costs the deep sections ~40 FPS,
+  // because a full-size invisible scene is still shaded every frame.
+  //
+  // Manual mode splits the difference: a couple of frames a second keep the
+  // pipeline hot while the scene is off screen (cheap), and every frame while
+  // it is on screen (smooth).
 
-    const sync = () => {
-      const app = appRef.current
-      if (!app) return
-      // No frames while the tab is hidden or the scene is faded out.
-      if (document.visibilityState === 'hidden' || activePhase > 2) app.stop()
-      else app.play()
+  useEffect(() => {
+    if (!sceneUrl) return
+    const canvas = canvasRef.current
+    if (!canvas) return
+
+    let disposed = false
+    let app: Application | null = null
+    let raf = 0
+    let lastRender = 0
+
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop)
+      if (!app || document.visibilityState === 'hidden') return
+      // Faded out: one frame every 400ms is enough to keep the pipeline warm.
+      const interval = visibleRef.current ? 0 : 400
+      if (now - lastRender < interval) return
+      lastRender = now
+      app.requestRender()
     }
 
-    sync()
-    document.addEventListener('visibilitychange', sync)
-    return () => document.removeEventListener('visibilitychange', sync)
-  }, [ready, activePhase])
+    const start = async () => {
+      try {
+        const instance = new Application(canvas, {
+          renderMode: 'manual',
+          htmlContentMode: 'inline',
+        })
+        app = instance
+        appRef.current = instance
+        // Exposed only for the `?perf` meter, which counts the runtime's own
+        // `rendered` events — the only honest measure of scene FPS.
+        if (new URLSearchParams(window.location.search).has('perf')) {
+          ;(window as unknown as { __sceneApp?: Application }).__sceneApp = instance
+        }
+
+        // The runtime's event manager calls preventDefault() on every wheel
+        // event over the canvas when the scene asks for it, which kills
+        // trackpad scrolling while the section tile is under the cursor. This
+        // scene is a background, not a scroll-jacker, so clear the flag —
+        // drag/click interaction is unaffected.
+        const manager = (instance as unknown as {
+          _eventManager?: { preventScroll?: boolean; preventTouchScroll?: boolean }
+        })._eventManager
+        if (manager) {
+          manager.preventScroll = false
+          manager.preventTouchScroll = false
+        }
+
+        await instance.load(sceneUrl)
+        if (disposed) return
+        instance.play()
+        setReady(true)
+        callbacksRef.current.onSettled?.()
+        raf = requestAnimationFrame(loop)
+      } catch {
+        if (disposed) return
+        setFailed(true)
+        callbacksRef.current.onSettled?.()
+      }
+    }
+
+    start()
+
+    return () => {
+      disposed = true
+      cancelAnimationFrame(raf)
+      appRef.current = null
+      app?.dispose()
+      app = null
+    }
+  }, [sceneUrl])
 
   // Track the disclaimer dismissal so the scene can mount after it on a PC
   // without hardware acceleration. The flag is page-load scoped: it survives
@@ -286,35 +362,13 @@ export const SplineBackground = memo(function SplineBackground({ activePhase, on
             willChange: 'transform, opacity',
           }}
         >
-          {sceneUrl && (
-            <Spline
-              scene={sceneUrl}
-              onLoad={(app) => {
-                appRef.current = app
-                // The runtime's event manager calls preventDefault() on every
-                // wheel event over the canvas when the scene asks for it, which
-                // kills trackpad scrolling while the section tile is under the
-                // cursor. This scene is a background, not a scroll-jacker, so
-                // clear the flag — drag/click interaction is unaffected.
-                const manager = (app as unknown as {
-                  _eventManager?: { preventScroll?: boolean; preventTouchScroll?: boolean }
-                })._eventManager
-                if (manager) {
-                  manager.preventScroll = false
-                  manager.preventTouchScroll = false
-                }
-                setReady(true)
-                onSettled?.()
-                // Loaded while scrolled past the scene: don't burn frames there.
-                if (activePhase > 2) app.stop()
-              }}
-              onError={() => {
-                setFailed(true)
-                onSettled?.()
-              }}
-              style={{ width: '100%', height: '100%' }}
-            />
-          )}
+          {/* The runtime is mounted onto this canvas by the effect above:
+              `renderMode: 'manual'` plus our own requestRender cadence is what
+              keeps the scene warm while off screen without shading it. */}
+          <canvas
+            ref={canvasRef}
+            style={{ width: '100%', height: '100%', display: 'block' }}
+          />
         </div>
       </div>
 

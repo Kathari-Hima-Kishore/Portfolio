@@ -138,7 +138,14 @@ export default function Home() {
   const isTabletPortrait = isTabletSized && orientation === 'portrait'
 
   // The 3D scene stays mounted for the whole desktop session after it fades in.
-  const showSpline = !isMobileLayout
+  // `?nospline` disables it, which isolates whether a stutter comes from the
+  // 3D layer or from the page itself. Read after hydration so the first client
+  // render still matches the server HTML.
+  const [noScene, setNoScene] = useState(false)
+  useEffect(() => {
+    setNoScene(new URLSearchParams(window.location.search).has('nospline'))
+  }, [])
+  const showSpline = !isMobileLayout && !noScene
 
   // Desktop-only boot screen: up from the first paint until the scene is parsed
   // and ready to draw. Software-rendered PCs never mount the scene (they get
