@@ -21,12 +21,17 @@ function SmoothScroll({ children, isInsideModal = false }: LenisProps) {
     // re-fires its callbacks from the beginning when jumping to a section.
     useEffect(() => {
         if (!lenis) return;
+        // Keep the exact callback reference: `gsap.ticker.remove(fn)` only
+        // removes the function instance that was added, so passing a fresh
+        // arrow here would leave the old ticker running and stack another
+        // lenis.raf call on every re-run.
+        const raf = (time: number) => lenis.raf(time * 1000);
         lenis.on("scroll", ScrollTrigger.update);
-        gsap.ticker.add((time) => lenis.raf(time * 1000));
+        gsap.ticker.add(raf);
         gsap.ticker.lagSmoothing(0);
         return () => {
             lenis.off("scroll", ScrollTrigger.update);
-            gsap.ticker.remove((time) => lenis.raf(time * 1000));
+            gsap.ticker.remove(raf);
             gsap.ticker.lagSmoothing(64);
         };
     }, [lenis]);

@@ -72,6 +72,11 @@ export const SplineBackground = memo(function SplineBackground({ activePhase }: 
   // (and sessionStorage lets a fresh mount agree).
   const [noticeDismissed, setNoticeDismissed] = useState(false)
   const [soundOn, setSoundOn] = useState(false)
+  // The scene renders at CSS-pixel resolution by default (not DPR-scaled) and
+  // drops to a lower internal resolution if the frame rate stays poor, so a
+  // slow GPU degrades the 3D layer instead of the whole page.
+  const [quality, setQuality] = useState(1)
+  const [dpr, setDpr] = useState(1)
   const containerRef = useRef<HTMLDivElement>(null)
   const wrapperRef = useRef<HTMLDivElement>(null)
   const appRef = useRef<Application | null>(null)
@@ -80,6 +85,10 @@ export const SplineBackground = memo(function SplineBackground({ activePhase }: 
   // Only the section where the scene sits centred and fully faded-in is
   // interactive / shows the sound toggle.
   const sceneActive = activePhase === 2
+
+  // Internal render scale: 1 = one shaded pixel per CSS pixel (DPR is ignored
+  // on purpose), dropping to 0.7 if the frame-rate guard kicks in.
+  const renderScale = Math.min(1, quality / (dpr || 1))
 
   // The scene stays mounted for the whole session: unmounting it past section 4
   // made scrolling back up re-parse the 4.6 MB file and rebuild the WebGL
@@ -114,6 +123,54 @@ export const SplineBackground = memo(function SplineBackground({ activePhase }: 
     window.addEventListener('gpu-notice-dismissed', read)
     return () => window.removeEventListener('gpu-notice-dismissed', read)
   }, [])
+
+  // Device pixel ratio can change (zoom, moving windows between monitors).
+  useEffect(() => {
+    const update = () => setDpr(window.devicePixelRatio || 1)
+    update()
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [])
+
+  // Frame-rate guard. The scene is a background, so when the machine cannot
+  // hold a smooth frame rate the right trade is resolution, not jank: after
+  // two consecutive slow seconds the internal render scale steps down once.
+  // Uses the existing GSAP ticker, so it adds no animation loop of its own.
+  // The first few seconds are ignored: scene parsing and the entrance
+  // animation are always heavy and must not be mistaken for a slow GPU.
+  useEffect(() => {
+    if (!ready || activePhase > 2) return
+
+    let frames = 0
+    let elapsed = 0
+    let slowWindows = 0
+
+    const tick = (_time: number, delta: number) => {
+      frames++
+      elapsed += delta
+      if (elapsed < 1000) return
+
+      const fps = (frames * 1000) / elapsed
+      frames = 0
+      elapsed = 0
+
+      if (fps < 45) {
+        slowWindows++
+        if (slowWindows >= 2) {
+          slowWindows = 0
+          setQuality((q) => (q > 0.7 ? 0.7 : q))
+        }
+      } else {
+        slowWindows = 0
+      }
+    }
+
+    const warmUp = setTimeout(() => gsap.ticker.add(tick), 3000)
+    return () => {
+      clearTimeout(warmUp)
+      gsap.ticker.remove(tick)
+    }
+  }, [ready, activePhase])
 
   // Sound starts muted, and each new AudioContext is suspended as it is created
   // (no polling loop). The toggle flips the flag and resumes/suspends the list.
@@ -198,7 +255,7 @@ export const SplineBackground = memo(function SplineBackground({ activePhase }: 
       >
         <div
           ref={wrapperRef}
-          className="w-full h-full"
+          className="w-full h-full flex items-center justify-center"
           style={{
             opacity: 0,
             transform: 'scale(0.6) translateX(25%)',
@@ -206,29 +263,42 @@ export const SplineBackground = memo(function SplineBackground({ activePhase }: 
             willChange: 'transform, opacity',
           }}
         >
-          <Spline
-            scene={SCENE}
-            onLoad={(app) => {
-              appRef.current = app
-              // The runtime's event manager calls preventDefault() on every
-              // wheel event over the canvas when the scene asks for it, which
-              // kills trackpad scrolling while the section tile is under the
-              // cursor. This scene is a background, not a scroll-jacker, so
-              // clear the flag — drag/click interaction is unaffected.
-              const manager = (app as unknown as {
-                _eventManager?: { preventScroll?: boolean; preventTouchScroll?: boolean }
-              })._eventManager
-              if (manager) {
-                manager.preventScroll = false
-                manager.preventTouchScroll = false
-              }
-              setReady(true)
-              // Loaded while scrolled past the scene: don't burn frames there.
-              if (activePhase > 2) app.stop()
+          {/* Render-resolution cap: the runtime sizes its backing store from
+              this box, so a smaller box means fewer shaded pixels per frame.
+              The compositor scales it back up to full screen — visually
+              identical at 1:1 CSS pixels, far cheaper on the GPU. */}
+          <div
+            style={{
+              width: `${renderScale * 100}%`,
+              height: `${renderScale * 100}%`,
+              transform: renderScale < 1 ? `scale(${1 / renderScale})` : undefined,
+              transformOrigin: 'center center',
             }}
-            onError={() => setFailed(true)}
-            style={{ width: '100%', height: '100%' }}
-          />
+          >
+            <Spline
+              scene={SCENE}
+              onLoad={(app) => {
+                appRef.current = app
+                // The runtime's event manager calls preventDefault() on every
+                // wheel event over the canvas when the scene asks for it, which
+                // kills trackpad scrolling while the section tile is under the
+                // cursor. This scene is a background, not a scroll-jacker, so
+                // clear the flag — drag/click interaction is unaffected.
+                const manager = (app as unknown as {
+                  _eventManager?: { preventScroll?: boolean; preventTouchScroll?: boolean }
+                })._eventManager
+                if (manager) {
+                  manager.preventScroll = false
+                  manager.preventTouchScroll = false
+                }
+                setReady(true)
+                // Loaded while scrolled past the scene: don't burn frames there.
+                if (activePhase > 2) app.stop()
+              }}
+              onError={() => setFailed(true)}
+              style={{ width: '100%', height: '100%' }}
+            />
+          </div>
         </div>
       </div>
 

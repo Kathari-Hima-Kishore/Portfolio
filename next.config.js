@@ -33,6 +33,14 @@ const nextConfig = {
             key: 'X-Content-Type-Options',
             value: 'nosniff',
           },
+          {
+            // The scene is ~4.8 MB. Without this, Vercel serves public files
+            // with max-age=0 and every visit re-downloads it; the runtime then
+            // streams and parses it while rendering, which is what makes the
+            // first seconds on the deployed site stutter.
+            key: 'Cache-Control',
+            value: 'public, max-age=86400, stale-while-revalidate=604800',
+          },
         ],
       },
     ];
